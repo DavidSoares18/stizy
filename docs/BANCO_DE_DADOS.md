@@ -1,7 +1,7 @@
 # Banco de dados do STIZY
 
 > **Responsável:** Ian (banco de dados e persistência)  
-> **Última atualização:** 23/11/2026, migrações V3 a V5
+> **Última atualização:** 26/11/2026, V6 revisada
 
 O banco é PostgreSQL 17 (container `stizy-postgres` do `docker-compose.yml`). O Flyway aplica as migrações de `backend/src/main/resources/db/migration` quando o back-end sobe, e o Hibernate só confere se as entidades batem com as tabelas (`ddl-auto: validate`).
 
@@ -14,9 +14,10 @@ O banco é PostgreSQL 17 (container `stizy-postgres` do `docker-compose.yml`). O
 | V3 | `V3__criar_horarios_e_bloqueios.sql` | `horarios_funcionamento`, `bloqueios` e a extensão `btree_gist` | Ian |
 | V4 | `V4__criar_agendamentos.sql` | `agendamentos` e a restrição `UNIQUE (id, profissional_id)` em `servicos` | Ian |
 | V5 | `V5__criar_negocios_e_dados_do_usuario.sql` | `negocios` e as colunas `celular`, `bairro`, `cidade` e `termos_aceitos_em` em `usuarios` | Ian |
+| V6 | `V6__lembrete_agendamentos.sql` | a coluna `lembrete_enviado_em` e o índice `idx_agendamentos_lembrete_pendente` em `agendamentos`, para os lembretes por e-mail | David |
 
-- Migração que já rodou não se edita: o Flyway compara o conteúdo e o back-end deixa de subir. Qualquer ajuste vai num arquivo novo (V6, V7...).
-- Antes de criar uma migração, combinar o número com a equipe para duas branches não usarem a mesma versão. As migrações também precisam entrar na `main` em ordem: a V3 a V5 dependem da V2.
+- Migração que já rodou não se edita: o Flyway compara o conteúdo e o back-end deixa de subir. Qualquer ajuste vai num arquivo novo (V7, V8...).
+- Antes de criar uma migração, combinar o número com a equipe para duas branches não usarem a mesma versão. As migrações também precisam entrar na `main` em ordem: a V4 depende da V2, e a V6 depende da V4.
 - A V3 ativa a extensão `btree_gist`, que já vem com o PostgreSQL. No container ela é ativada sem configuração extra; foi testado também com um usuário que é só dono do banco, sem ser superusuário, como costuma ser em hospedagens.
 
 ## Diagrama
@@ -90,6 +91,7 @@ erDiagram
         varchar status "CONFIRMADO, CANCELADO, CONCLUIDO ou FALTOU"
         timestamptz cancelado_em
         uuid cancelado_por_id FK
+        timestamptz lembrete_enviado_em "opcional"
         timestamptz criado_em
     }
 ```
@@ -106,7 +108,7 @@ erDiagram
 
 **`bloqueios` (V3).** Horários bloqueados (RF17), folgas e férias (RF14), com início, fim e motivo opcional. Um bloqueio de dias inteiros vai da meia-noite do primeiro dia até a meia-noite do dia seguinte ao último (o fim não conta).
 
-**`agendamentos` (V4).** Reserva de um cliente com um profissional para um serviço (RF05 a RF08). `fim` é o início mais a duração do serviço, e `preco` é copiado do serviço na hora da reserva, para que mudar o serviço depois não altere reservas já feitas.
+**`agendamentos` (V4 e V6).** Reserva de um cliente com um profissional para um serviço (RF05 a RF08). `fim` é o início mais a duração do serviço, e `preco` é copiado do serviço na hora da reserva, para que mudar o serviço depois não altere reservas já feitas. A V6 acrescenta `lembrete_enviado_em`, que guarda quando o lembrete por e-mail foi enviado, para o mesmo e-mail não sair duas vezes; ao remarcar, a API limpa a coluna e o lembrete vai de novo.
 
 | Status | Quando | Ocupa o horário? |
 | --- | --- | --- |
@@ -170,7 +172,7 @@ Fora do MVP, como decidido em 23/11 (ver Decisões): pagamento online por Pix e 
 
 ## Datas e fuso horário
 
-- `inicio`, `fim`, `cancelado_em`, `criado_em` e `termos_aceitos_em` são `TIMESTAMPTZ`: o PostgreSQL guarda o instante em UTC (RNF07). A API devolve em UTC, e o front-end mostra no fuso de quem está usando.
+- `inicio`, `fim`, `cancelado_em`, `lembrete_enviado_em`, `criado_em` e `termos_aceitos_em` são `TIMESTAMPTZ`: o PostgreSQL guarda o instante em UTC (RNF07). A API devolve em UTC, e o front-end mostra no fuso de quem está usando.
 - `hora_inicio` e `hora_fim` da grade são `TIME`, na hora local do negócio (`America/Recife`, UTC−3, sem horário de verão). Para transformar uma faixa da grade num instante:
   - Java: `data.atTime(horaInicio).atZone(ZoneId.of("America/Recife")).toInstant()`
   - SQL: `(DATE '2026-11-24' + hora_inicio) AT TIME ZONE 'America/Recife'`
@@ -186,7 +188,7 @@ Fora do MVP, como decidido em 23/11 (ver Decisões): pagamento online por Pix e 
 | `servico_id` | `@ManyToOne Servico` |
 | `dia_semana` | `Integer` (para converter: `DayOfWeek.of(diaSemana)`) |
 | `hora_inicio`, `hora_fim` | `LocalTime` |
-| `inicio`, `fim`, `cancelado_em`, `termos_aceitos_em` | `Instant` (ou `OffsetDateTime`), não `LocalDateTime` |
+| `inicio`, `fim`, `cancelado_em`, `lembrete_enviado_em`, `termos_aceitos_em` | `Instant` (ou `OffsetDateTime`), não `LocalDateTime` |
 | `preco` | `BigDecimal` com `precision = 12, scale = 2` |
 | `status` | enum `StatusAgendamento` com `@Enumerated(EnumType.STRING)`, como `Papel` |
 | textos (`celular`, `cep`, `categoria`...) | `String`, com o mesmo `length` da coluna |
@@ -239,7 +241,7 @@ A trava não substitui a regra do banco: se algum caminho do código esquecer de
 No Codespaces, na raiz do repositório:
 
 1. Subir o banco: `docker compose up -d`
-2. Subir o back-end, que aplica as migrações: `cd backend && ./mvnw spring-boot:run`. No log deve aparecer o Flyway levando o banco até a versão 5.
+2. Subir o back-end, que aplica as migrações: `cd backend && ./mvnw spring-boot:run`. No log deve aparecer o Flyway levando o banco até a versão 6.
 3. Em outro terminal, na raiz, rodar os testes das regras:
 
    ```bash
@@ -255,7 +257,14 @@ No Codespaces, na raiz do repositório:
 
    Esperado: `OK: nas duas rodadas o banco gravou só 1 agendamento.` O script apaga os dados de teste no final.
 
-Em 23/11/2026 os dois scripts foram rodados num PostgreSQL 16 com V1 (da `main`), V2 (da `feat/crud-servicos`), V3, V4 e V5 aplicadas em sequência, cada uma numa transação, como o Flyway faz. Resultado: 52 de 52 testes, e 1 agendamento gravado em cada rodada, com 20 e com 50 pedidos. Para conferir que os testes acusam erro, eles também foram rodados em dois bancos de controle: sem a regra de sobreposição, 8 testes falharam e as 20 reservas simultâneas foram gravadas no mesmo horário; sem a V5, falharam os 12 testes dela. Ainda falta rodar o back-end com as cinco migrações no Codespaces (passo 2).
+Sem Docker, num PostgreSQL instalado na máquina: crie o usuário e os bancos com `docs/criar_banco_local.sql` (o comando está no começo do arquivo) e rode os testes assim:
+
+```bash
+PGPASSWORD=stizy_dev psql -h localhost -U stizy -d stizy -f docs/testes_banco.sql
+PGPASSWORD=stizy_dev PSQL="psql -h localhost -U stizy -d stizy" bash docs/teste_reservas_simultaneas.sh
+```
+
+Em 23/11/2026 os dois scripts foram rodados num PostgreSQL 16 com V1 (da `main`), V2 (da `feat/crud-servicos`), V3, V4 e V5 aplicadas em sequência, cada uma numa transação, como o Flyway faz. Resultado: 52 de 52 testes, e 1 agendamento gravado em cada rodada, com 20 e com 50 pedidos. Para conferir que os testes acusam erro, eles também foram rodados em dois bancos de controle: sem a regra de sobreposição, 8 testes falharam e as 20 reservas simultâneas foram gravadas no mesmo horário; sem a V5, falharam os 12 testes dela. Em 26/11/2026, com a `main` já com V1 a V6 e o banco criado pelo `docs/criar_banco_local.sql`, os dois scripts deram o mesmo resultado: 52 de 52 testes e 1 agendamento gravado com 20 pedidos. Ainda falta rodar o back-end com as seis migrações (passo 2).
 
 ## Decisões (23/11, com o David)
 
@@ -272,6 +281,7 @@ Em 23/11/2026 os dois scripts foram rodados num PostgreSQL 16 com V1 (da `main`)
 1. **Mesmo cliente, mesmo horário, profissionais diferentes:** hoje o banco deixa. Pode ser de propósito (ex.: cabelo e unha juntos); se a equipe quiser proibir, é uma regra igual à do profissional.
 2. **E-mail sem diferenciar maiúsculas:** a V1 aceita `ana@x.com` e `ANA@x.com` como contas diferentes. O cadastro normaliza o e-mail, mas o banco não garante. Pode virar uma migração com índice único em `lower(email)`.
 3. **Excluir conta (RNF06):** hoje o banco não deixa apagar um usuário que tem agendamentos. Falta decidir entre anonimizar os dados e apagar em cascata.
+4. **Dados do usuário no cadastro:** a V5 criou `celular`, `bairro`, `cidade` e `termos_aceitos_em`, mas a API ainda não grava esses campos. O aceite dos termos importa para a LGPD (RNF06).
 
 ## O que mudou em relação ao modelo de dados v2 (issue #4)
 
