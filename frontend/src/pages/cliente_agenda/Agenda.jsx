@@ -107,7 +107,12 @@ function Agenda() {
                     )}
 
                     <ul className="agenda-lista">
-                        {proximos.length === 0 && <><LinhaVazia /><LinhaVazia /></>}
+                        {proximos.length === 0 && (carregando || erro ? <><LinhaVazia /><LinhaVazia /></> : (
+                            <li className="agenda-vazia">
+                                Você não tem horários marcados.{' '}
+                                <button type="button" className="link-roxo" onClick={() => navigate(ROTAS.INICIO)}>Encontrar um serviço</button>
+                            </li>
+                        ))}
                         {proximos.map((ag) => {
                             const { dia, mes } = partesDaData(ag.inicioUtc);
                             return (
@@ -132,7 +137,9 @@ function Agenda() {
 
                     <h2 className="agenda-subtitulo">Anteriores</h2>
                     <ul className="agenda-lista">
-                        {anteriores.length === 0 && <LinhaVazia />}
+                        {anteriores.length === 0 && (carregando || erro ? <LinhaVazia /> : (
+                            <li className="agenda-vazia">Nenhum atendimento anterior.</li>
+                        ))}
                         {anteriores.map((ag) => (
                             <li key={ag.id} className="agenda-linha anterior">
                                 <span className="agenda-texto">
@@ -158,6 +165,8 @@ function Agenda() {
                                 <small>{destaque.negocioNome} · {destaque.pagamento === 'online' ? 'pago pelo STIZY' : 'pagamento no local'}</small>
                                 <button type="button" className="btn btn-amarelo btn-bloco" onClick={() => remarcar(destaque)}>Remarcar</button>
                             </>
+                        ) : !carregando ? (
+                            <p>Nenhum horário marcado.</p>
                         ) : (
                             <>
                                 <span className="esqueleto agenda-proximo-vazio" style={{ width: '70%', height: 22 }} />

@@ -135,3 +135,76 @@ export async function pagarTaxa(referencia) {
     void referencia;
     throw naoDisponivel('O pagamento da taxa');
 }
+
+// ----- Meu negócio: serviços, horários e dados (STZ-15, STZ-16, EXTRA-02) -----
+
+const paraServico = (s) => ({ id: s.id, nome: s.nome, duracaoMin: s.duracaoMinutos, preco: Number(s.preco), ativo: s.ativo });
+
+/** Todos os serviços do provedor, ativos e desativados. GET /api/servicos */
+export async function listarMeusServicos() {
+    return (await requisicao('GET', '/servicos')).map(paraServico);
+}
+
+/** Cria (POST /api/servicos) ou edita (PUT /api/servicos/:id). body: { nome, duracaoMinutos, preco } */
+export async function salvarServico({ id, nome, duracaoMin, preco }) {
+    const corpo = { nome, duracaoMinutos: duracaoMin, preco };
+    const salvo = id
+        ? await requisicao('PUT', `/servicos/${encodeURIComponent(id)}`, corpo)
+        : await requisicao('POST', '/servicos', corpo);
+    return paraServico(salvo);
+}
+
+/** Desativação lógica (DELETE /api/servicos/:id) e reativação (PATCH /api/servicos/:id/ativar) */
+export async function alterarAtivoServico(id, ativo) {
+    return ativo
+        ? requisicao('PATCH', `/servicos/${encodeURIComponent(id)}/ativar`)
+        : requisicao('DELETE', `/servicos/${encodeURIComponent(id)}`);
+}
+
+/**
+ * Grade semanal. GET /api/provedor/horarios
+ * Devolve { [diaSemana 1..7]: [{ inicio: 'HH:mm', fim: 'HH:mm' }] }
+ */
+export async function obterGradeSemanal() {
+    const faixas = await requisicao('GET', '/provedor/horarios');
+    const grade = { 1: [], 2: [], 3: [], 4: [], 5: [], 6: [], 7: [] };
+    for (const f of faixas) {
+        grade[f.diaSemana].push({ inicio: String(f.horaInicio).slice(0, 5), fim: String(f.horaFim).slice(0, 5) });
+    }
+    Object.values(grade).forEach((lista) => lista.sort((a, b) => a.inicio.localeCompare(b.inicio)));
+    return grade;
+}
+
+/** Substitui a grade inteira. PUT /api/provedor/horarios  body: { faixas: [{ diaSemana, horaInicio, horaFim }] } */
+export async function salvarGradeSemanal(grade) {
+    const faixas = Object.entries(grade).flatMap(([dia, lista]) =>
+        lista.map((f) => ({ diaSemana: Number(dia), horaInicio: f.inicio, horaFim: f.fim })));
+    return requisicao('PUT', '/provedor/horarios', { faixas });
+}
+
+/** Negócio do provedor logado (null se ainda não cadastrou). GET /api/provedor/negocio */
+export async function obterMeuNegocio() {
+    try {
+        return await requisicao('GET', '/provedor/negocio');
+    } catch (e) {
+        if (e.status === 404) return null;
+        throw e;
+    }
+}
+
+/** Cria ou atualiza o negócio. PUT /api/provedor/negocio */
+export async function salvarMeuNegocio(dados) {
+    return requisicao('PUT', '/provedor/negocio', dados);
+}
+
+// ----- Clientes e histórico (EXTRA-03) -----
+
+/** GET /api/provedor/clientes -> { clienteId, nome, email, agendamentos, concluidos, faltas, cancelados, valorGasto, ultimoAtendimento, proximoAgendamento }[] */
+export async function listarClientes() {
+    return (await requisicao('GET', '/provedor/clientes')).map((c) => ({ ...c, valorGasto: Number(c.valorGasto) }));
+}
+
+/** GET /api/provedor/clientes/:id/historico -> { cliente, agendamentos[] } */
+export async function obterHistoricoCliente(clienteId) {
+    return requisicao('GET', `/provedor/clientes/${encodeURIComponent(clienteId)}/historico`);
+}

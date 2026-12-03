@@ -1,0 +1,33 @@
+/* Clientes do provedor e histórico (EXTRA-03) */
+.clientes-pagina { display: flex; flex-direction: column; gap: 16px; max-width: 980px; }
+.tabela-clientes .tabela-cabecalho, .tabela-clientes .tabela-linha {
+  grid-template-columns: minmax(0, 2.2fr) 1.3fr 0.6fr 0.9fr 1.2fr;
+}
+.cliente-linha { width: 100%; border: 0; border-top: 1px solid var(--divisor); background: transparent; font: inherit; color: inherit; text-align: left; cursor: pointer; }
+.cliente-linha:hover { background: var(--roxo-claro); }
+.cliente-celula-nome { display: flex; flex-direction: column; min-width: 0; }
+.cliente-celula-nome small, .cliente-linha small { color: var(--texto2); font-size: 12px; overflow-wrap: anywhere; }
+
+.historico-resumo { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-bottom: 12px; }
+.historico-resumo div { display: flex; flex-direction: column; padding: 10px; border-radius: 12px; background: var(--cinza); font-size: 12px; color: var(--texto2); }
+.historico-resumo strong { font-size: 16px; color: var(--tinta); }
+.historico-lista { list-style: none; padding: 0; margin: 0 0 12px; display: flex; flex-direction: column; gap: 8px; max-height: 45vh; overflow-y: auto; }
+.historico-lista li { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 12px; border: 1px solid var(--divisor); border-radius: 12px; }
+.historico-lista li > span:first-child { display: flex; flex-direction: column; }
+.historico-lista small { font-size: 12px; color: var(--texto2); }
+
+@media (max-width: 900px) {
+  .tabela-clientes > .tabela-linha, .tabela-clientes > .tabela-linha:nth-child(n+6) {
+    display: grid; grid-template-columns: 1fr 1fr; grid-template-areas: 'nome nome' 'ag gasto' 'faltas ultimo'; gap: 10px 12px;
+  }
+  .tabela-clientes .tabela-linha > :nth-child(1) { grid-area: nome; }
+  .tabela-clientes .tabela-linha > :nth-child(2) { grid-area: ag; }
+  .tabela-clientes .tabela-linha > :nth-child(3) { grid-area: faltas; justify-self: start; }
+  .tabela-clientes .tabela-linha > :nth-child(4) { grid-area: gasto; justify-self: start; }
+  .tabela-clientes .tabela-linha > :nth-child(5) { grid-area: ultimo; justify-self: start; }
+  .tabela-clientes [data-rotulo]::before {
+    content: attr(data-rotulo); display: block; font-size: 11px; font-weight: 700; color: var(--texto2); text-transform: uppercase; letter-spacing: .02em;
+  }
+  .cliente-linha { border: 1px solid var(--divisor); }
+  .historico-resumo { grid-template-columns: repeat(2, 1fr); }
+}

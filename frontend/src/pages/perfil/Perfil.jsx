@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { Bell, Calendar, ChevronRight, LogOut, MessageSquare, Package, Pencil, Receipt } from 'lucide-react';
+import { Bell, Calendar, ChevronRight, LogOut, MessageSquare, Package, Pencil, Receipt, Store, Users } from 'lucide-react';
 import TopoMobile from '../../components/layout/TopoMobile';
 import Avatar from '../../components/ui/Avatar';
 import ModalEditarPerfil from '../../components/modais/ModalEditarPerfil';
@@ -27,6 +27,8 @@ function Perfil() {
     const atalhos = ehProvedor
         ? [
             { rotulo: 'Agenda do dia', icone: Calendar, para: ROTAS.PROVEDOR_AGENDA },
+            { rotulo: 'Serviços, horários e dados', icone: Store, para: ROTAS.PROVEDOR_NEGOCIO },
+            { rotulo: 'Clientes e histórico', icone: Users, para: ROTAS.PROVEDOR_CLIENTES },
             { rotulo: 'Produtos e estoque', icone: Package, para: ROTAS.PROVEDOR_PRODUTOS },
             { rotulo: 'Folha de pagamento', icone: Receipt, para: ROTAS.PROVEDOR_FOLHA },
         ]

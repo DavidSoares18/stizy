@@ -25,6 +25,8 @@ import Perfil from './pages/perfil/Perfil';
 import ProvedorAgenda from './pages/provedor_agenda/ProvedorAgenda';
 import ProvedorProdutos from './pages/provedor_produtos/ProvedorProdutos';
 import ProvedorFolha from './pages/provedor_folha/ProvedorFolha';
+import ProvedorNegocio from './pages/provedor_negocio/ProvedorNegocio';
+import ProvedorClientes from './pages/provedor_clientes/ProvedorClientes';
 
 import Telas from './pages/telas/Telas';
 
@@ -40,6 +42,11 @@ function App() {
                             <Route path={ROTAS.CADASTRO_CLIENTE} element={<CadastroCliente />} />
                             <Route path={ROTAS.CADASTRO_PROVEDOR} element={<CadastroProvedor />} />
 
+                            {/* Link público do negócio (EXTRA-02): abre sem login; o login é pedido ao agendar */}
+                            <Route element={<AppLayout />}>
+                                <Route path="/estabelecimento/:id" element={<Estabelecimento />} />
+                            </Route>
+
                             {/* Logado (cliente ou provedor). O provedor usa estas telas no modo "Comprar" (RF02) */}
                             <Route element={<PrivateRoute />}>
                                 {/* Telas com barra inferior no mobile */}
@@ -47,7 +54,6 @@ function App() {
                                     <Route path={ROTAS.INICIO} element={<Inicio />} />
                                     <Route path="/resultados/:secao" element={<Resultados />} />
                                     <Route path={ROTAS.BUSCA} element={<Busca />} />
-                                    <Route path="/estabelecimento/:id" element={<Estabelecimento />} />
                                     <Route path={ROTAS.AGENDA} element={<Agenda />} />
                                     <Route path={ROTAS.CONVERSAS} element={<Conversas />} />
                                     <Route path={ROTAS.PERFIL} element={<Perfil />} />
@@ -70,6 +76,8 @@ function App() {
                                     <Route path={ROTAS.PROVEDOR_AGENDA} element={<ProvedorAgenda />} />
                                     <Route path={ROTAS.PROVEDOR_PRODUTOS} element={<ProvedorProdutos />} />
                                     <Route path={ROTAS.PROVEDOR_FOLHA} element={<ProvedorFolha />} />
+                                    <Route path={ROTAS.PROVEDOR_NEGOCIO} element={<ProvedorNegocio />} />
+                                    <Route path={ROTAS.PROVEDOR_CLIENTES} element={<ProvedorClientes />} />
                                     <Route path={ROTAS.PROVEDOR_PERFIL} element={<Perfil />} />
                                 </Route>
                             </Route>

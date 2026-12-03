@@ -38,3 +38,6 @@
   .agenda-linha .selo { margin-left: auto; }
   .agenda-texto strong { font-size: 16px; }
 }
+
+/* Lista vazia (depois de carregar) */
+.agenda-vazia { list-style: none; padding: 16px; border-radius: 14px; background: var(--cinza); font-size: 14px; color: var(--texto2); }

@@ -1,4 +1,5 @@
-import { createContext, useContext, useState } from 'react';
+import { createContext, useContext, useEffect, useState } from 'react';
+import { STORAGE_KEYS } from '../constants/storage';
 
 const PedidoContext = createContext({});
 
@@ -17,8 +18,21 @@ const PedidoContext = createContext({});
  *     total
  *   }
  */
+/** O pedido sobrevive a um recarregar da página (sessionStorage: some ao fechar a aba) */
+function lerPedido() {
+    try {
+        return JSON.parse(sessionStorage.getItem(STORAGE_KEYS.PEDIDO)) || {};
+    } catch {
+        return {};
+    }
+}
+
 export function PedidoProvider({ children }) {
-    const [pedido, setPedido] = useState({});
+    const [pedido, setPedido] = useState(lerPedido);
+
+    useEffect(() => {
+        try { sessionStorage.setItem(STORAGE_KEYS.PEDIDO, JSON.stringify(pedido)); } catch { /* sem storage */ }
+    }, [pedido]);
 
     const atualizarPedido = (parcial) => setPedido((atual) => ({ ...atual, ...parcial }));
     const limparPedido = () => setPedido({});

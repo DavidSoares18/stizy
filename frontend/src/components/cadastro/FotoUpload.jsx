@@ -45,7 +45,7 @@ function FotoUpload({ titulo, descricao, onEscolher }) {
                 </button>
                 {erro && <span className="campo-erro" role="alert">{erro}</span>}
             </div>
-            <input ref={inputRef} type="file" accept="image/png,image/jpeg" onChange={aoEscolher} hidden />
+            <input ref={inputRef} type="file" aria-label="Escolher foto" accept="image/png,image/jpeg" onChange={aoEscolher} hidden />
         </div>
     );
 }

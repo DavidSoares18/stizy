@@ -24,6 +24,8 @@ export const ROTAS = {
     PROVEDOR_AGENDA: '/provedor/agenda',
     PROVEDOR_PRODUTOS: '/provedor/produtos',
     PROVEDOR_FOLHA: '/provedor/folha',
+    PROVEDOR_NEGOCIO: '/provedor/negocio',
+    PROVEDOR_CLIENTES: '/provedor/clientes',
     PROVEDOR_PERFIL: '/provedor/perfil',
 
     // Apoio ao desenvolvimento: índice com todas as telas do protótipo

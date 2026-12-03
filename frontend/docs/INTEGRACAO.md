@@ -6,6 +6,12 @@ O front-end foi entregue **sem dados reais**: toda tela mostra cards vazios (bar
 > Regra de ouro: **os dados entram somente pela pasta `src/services/`**. Nenhuma página chama `fetch` direto.
 > Quem integra mexe nos arquivos de `services` e nada mais.
 
+> **Situação atual (dezembro/2026): a integração foi feita.** Os `services` chamam a API real (`/api/...`, ver
+> [docs/API.md](../../docs/API.md)); o login e os cadastros são reais, e não há mais "modo protótipo".
+> Funções sem rota no back-end (produtos, compras, chat, notificações, avaliações, pagamento online, taxa)
+> devolvem lista vazia ou lançam um erro 501 com a mensagem "ainda não está disponível".
+> As seções abaixo registram o plano original e as diferenças que existiam antes da integração.
+
 ---
 
 ## 1. Como rodar o front-end
