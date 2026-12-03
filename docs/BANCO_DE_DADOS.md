@@ -1,7 +1,7 @@
 # Banco de dados do STIZY
 
 > **Responsável:** Ian (banco de dados e persistência)  
-> **Última atualização:** 26/11/2026, V6 revisada
+> **Última atualização:** 03/12/2026, testes com o back-end
 
 O banco é PostgreSQL 17 (container `stizy-postgres` do `docker-compose.yml`). O Flyway aplica as migrações de `backend/src/main/resources/db/migration` quando o back-end sobe, e o Hibernate só confere se as entidades batem com as tabelas (`ddl-auto: validate`).
 
@@ -240,22 +240,45 @@ A trava não substitui a regra do banco: se algum caminho do código esquecer de
 
 No Codespaces, na raiz do repositório:
 
-1. Subir o banco: `docker compose up -d`
-2. Subir o back-end, que aplica as migrações: `cd backend && ./mvnw spring-boot:run`. No log deve aparecer o Flyway levando o banco até a versão 6.
-3. Em outro terminal, na raiz, rodar os testes das regras:
+1. Subir o banco e criar o `stizy_test`, o banco que os testes automáticos do back-end usam:
+
+   ```bash
+   docker compose up -d --wait
+   docker exec stizy-postgres createdb -U stizy stizy_test
+   ```
+
+2. Rodar os testes do back-end. Eles incluem as reservas simultâneas pela API (`ReservasSimultaneasTest`: 20 pedidos no mesmo horário, 1 confirmado e 19 recusados com 409). O `JWT_SECRET` é obrigatório: sem ele o back-end não sobe. Precisa de Java 21 ou mais novo (`java -version`).
+
+   ```bash
+   cd backend
+   export JWT_SECRET=$(openssl rand -base64 32)
+   ./mvnw test
+   ```
+
+   Esperado: `BUILD SUCCESS`, sem falhas.
+3. No mesmo terminal, subir o back-end, que aplica as migrações: `./mvnw spring-boot:run`. Deve aparecer `Started StizyApplication`; depois é só parar com Ctrl+C. Para conferir as migrações, na raiz:
+
+   ```bash
+   docker exec stizy-postgres psql -U stizy -d stizy -c "SELECT version, description, success FROM flyway_schema_history ORDER BY installed_rank"
+   ```
+
+   Esperado: 6 linhas, da versão 1 à 6, todas com `t` em `success`.
+4. Na raiz, rodar os testes das regras:
 
    ```bash
    docker exec -i stizy-postgres psql -U stizy -d stizy < docs/testes_banco.sql
    ```
 
    Esperado: `52 de 52 testes passaram`. Tudo roda numa transação desfeita no final, então nenhum dado fica no banco.
-4. Rodar o teste de reservas simultâneas:
+5. Rodar o teste de reservas simultâneas:
 
    ```bash
    bash docs/teste_reservas_simultaneas.sh
    ```
 
    Esperado: `OK: nas duas rodadas o banco gravou só 1 agendamento.` O script apaga os dados de teste no final.
+
+Se o Flyway reclamar de `checksum mismatch` ou `non-empty schema`, o banco do Codespace tem uma migração antiga. Zere com `docker compose down -v && docker compose up -d --wait` (apaga só os dados locais) e recomece do passo 1.
 
 Sem Docker, num PostgreSQL instalado na máquina: crie o usuário e os bancos com `docs/criar_banco_local.sql` (o comando está no começo do arquivo) e rode os testes assim:
 
@@ -264,7 +287,9 @@ PGPASSWORD=stizy_dev psql -h localhost -U stizy -d stizy -f docs/testes_banco.sq
 PGPASSWORD=stizy_dev PSQL="psql -h localhost -U stizy -d stizy" bash docs/teste_reservas_simultaneas.sh
 ```
 
-Em 23/11/2026 os dois scripts foram rodados num PostgreSQL 16 com V1 (da `main`), V2 (da `feat/crud-servicos`), V3, V4 e V5 aplicadas em sequência, cada uma numa transação, como o Flyway faz. Resultado: 52 de 52 testes, e 1 agendamento gravado em cada rodada, com 20 e com 50 pedidos. Para conferir que os testes acusam erro, eles também foram rodados em dois bancos de controle: sem a regra de sobreposição, 8 testes falharam e as 20 reservas simultâneas foram gravadas no mesmo horário; sem a V5, falharam os 12 testes dela. Em 26/11/2026, com a `main` já com V1 a V6 e o banco criado pelo `docs/criar_banco_local.sql`, os dois scripts deram o mesmo resultado: 52 de 52 testes e 1 agendamento gravado com 20 pedidos. Ainda falta rodar o back-end com as seis migrações (passo 2).
+O back-end (passos 2 e 3) roda do mesmo jeito: o `criar_banco_local.sql` já cria o `stizy_test`.
+
+Em 23/11/2026 os dois scripts foram rodados num PostgreSQL 16 com V1 (da `main`), V2 (da `feat/crud-servicos`), V3, V4 e V5 aplicadas em sequência, cada uma numa transação, como o Flyway faz. Resultado: 52 de 52 testes, e 1 agendamento gravado em cada rodada, com 20 e com 50 pedidos. Para conferir que os testes acusam erro, eles também foram rodados em dois bancos de controle: sem a regra de sobreposição, 8 testes falharam e as 20 reservas simultâneas foram gravadas no mesmo horário; sem a V5, falharam os 12 testes dela. Em 26/11/2026, com a `main` já com V1 a V6 e o banco criado pelo `docs/criar_banco_local.sql`, os dois scripts deram o mesmo resultado: 52 de 52 testes e 1 agendamento gravado com 20 pedidos. Em 03/12/2026, num Codespace novo na `main`, o roteiro completo acima passou: o Flyway aplicou as 6 migrações, o back-end subiu com o Hibernate validando as tabelas, o `./mvnw test` passou com os 36 testes e os dois scripts deram 52 de 52 testes e 1 agendamento gravado em cada rodada.
 
 ## Decisões (23/11, com o David)
 
