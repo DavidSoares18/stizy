@@ -1,88 +1,73 @@
-/**
- * Agendamentos e pedidos do cliente (RF05, RF07, RF08, RF13).
- */
+import { naoDisponivel, requisicao } from './api';
 
 /**
- * Agendamentos futuros e anteriores do cliente (tela Agenda).
- * BACKEND: GET /agendamentos
- * Resposta: {
- *   proximos:  Agendamento[],
- *   anteriores: Agendamento[]
- * }
- * Agendamento: {
- *   id, titulo (nome do serviço/produto), negocioId, negocioNome,
- *   inicioUtc (ISO 8601 em UTC - o front converte para o fuso local),
- *   valor, pagamento: 'online' | 'presencial', tipo: 'servico' | 'entrega',
+ * Agendamentos do cliente (RF05, RF07, RF08, RF13).
+ *
+ * Agendamento (AgendamentoResponse da API):
+ * {
+ *   id, titulo (nome do serviço), servicoId, negocioId, negocioNome,
+ *   clienteNome, profissionalNome,
+ *   inicioUtc, fimUtc (ISO 8601 em UTC - o front converte para o fuso local),
+ *   valor, pagamento: 'presencial', tipo: 'servico',
  *   status: 'confirmado' | 'cancelado' | 'concluido' | 'faltou'
  * }
  */
+
+/** Agendamentos futuros e anteriores do cliente (tela Agenda). GET /api/agendamentos */
 export async function listarAgendamentos() {
-    // BACKEND: return requisicao('GET', '/agendamentos');
-    return { proximos: [], anteriores: [] };
+    const dados = await requisicao('GET', '/agendamentos');
+    return { proximos: dados?.proximos || [], anteriores: dados?.anteriores || [] };
 }
 
 /**
  * Confirma o agendamento e BLOQUEIA o horário (RF07, RNF05).
- * BACKEND: POST /agendamentos
- * body: { negocioId, servicoId, inicioUtc, pagamento: 'online' | 'presencial' }
- * Em caso de concorrência (duas pessoas no mesmo horário) a API responde 409
- * e a tela deve avisar e voltar para a escolha de horário.
+ * POST /api/agendamentos   body: { negocioId, servicoId, inicioUtc }
+ * 201 = confirmado. 409 = horário ocupado (inclusive em reservas simultâneas).
  */
-export async function criarAgendamento(dados) {
-    // BACKEND: return requisicao('POST', '/agendamentos', dados);
-    return { ok: true, dados };
+export async function criarAgendamento({ negocioId, servicoId, inicioUtc }) {
+    return requisicao('POST', '/agendamentos', { negocioId, servicoId, inicioUtc });
+}
+
+/** Cancelar (RF08). DELETE /api/agendamentos/:id  (o registro fica como "cancelado") */
+export async function cancelarAgendamento(id) {
+    return requisicao('DELETE', `/agendamentos/${encodeURIComponent(id)}`);
+}
+
+/** Remarcar (RF08). PUT /api/agendamentos/:id/remarcar   body: { inicioUtc }  (409 se o novo horário estiver ocupado) */
+export async function remarcarAgendamento(id, inicioUtc) {
+    return requisicao('PUT', `/agendamentos/${encodeURIComponent(id)}/remarcar`, { inicioUtc });
 }
 
 /**
  * Compra de produtos (retirar/entregar).
- * BACKEND: POST /pedidos
- * body: { negocioId, itens: [{ produtoId, quantidade }], entrega: 'retirar' | 'entregar', pagamento }
- * A API valida estoque (RF19) e responde 409 com { produtoId } se algo esgotou.
+ * Ainda não há produtos nem pedidos no back-end (fora do MVP de agendamento).
  */
 export async function criarPedido(dados) {
-    // BACKEND: return requisicao('POST', '/pedidos', dados);
-    return { ok: true, dados };
+    void dados;
+    throw naoDisponivel('A compra de produtos');
 }
 
 /**
- * Cancelar / remarcar (RF08).
- * BACKEND: DELETE /agendamentos/:id            (cancelar)
- *          PUT    /agendamentos/:id/remarcar   body: { inicioUtc }
- */
-export async function cancelarAgendamento(id) {
-    // BACKEND: return requisicao('DELETE', `/agendamentos/${id}`);
-    void id;
-    return { ok: true };
-}
-
-/**
- * Solicitação de serviço "a combinar" (RF16) - abre contato pelo WhatsApp/chat.
- * BACKEND: POST /solicitacoes   body: { negocioId, servicosIds: string[] }
+ * Solicitação de serviço "a combinar" (RF16).
+ * Ainda não há rota no back-end.
  */
 export async function solicitarServico(dados) {
-    // BACKEND: return requisicao('POST', '/solicitacoes', dados);
-    return { ok: true, dados };
+    void dados;
+    throw naoDisponivel('A solicitação de serviço a combinar');
 }
 
 /**
- * Dados do pagamento pelo STIZY (QR Code / Pix).
- * BACKEND: POST /pagamentos   body: { pedidoId | agendamentoId }
- * Resposta: { qrCodeImagem (base64/URL) | qrCodePayload (string), valor, status: 'aguardando' | 'pago' }
+ * Pagamento online pelo STIZY (QR Code / Pix).
+ * Fora do escopo do MVP (README: "pagamentos online"): não há rota no back-end.
+ * Os negócios chegam com aceitaPagamentoStizy = false, então a tela de pagamento
+ * só oferece "Pagar no local".
  */
 export async function iniciarPagamentoOnline(dados) {
-    // BACKEND: return requisicao('POST', '/pagamentos', dados);
     void dados;
     return null;
 }
 
-/**
- * Confirma que o pagamento foi feito (botão "Já fiz o pagamento").
- * BACKEND: GET /pagamentos/:id  (consultar status até virar 'pago')
- */
 export async function consultarPagamento(id) {
-    // BACKEND: return requisicao('GET', `/pagamentos/${id}`);   (status: 'aguardando' | 'pago')
     void id;
-    // PROTÓTIPO: sem backend, considera pago para a tela de confirmação poder ser vista.
-    // Remova esta linha ao integrar.
-    return { status: 'pago' };
+    throw naoDisponivel('O pagamento online');
 }

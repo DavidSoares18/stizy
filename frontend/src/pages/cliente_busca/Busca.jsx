@@ -52,6 +52,11 @@ function Busca() {
                                 <button type="button" className="link-roxo" onClick={recarregar}>Tentar novamente</button>
                             </div>
                         )}
+                        {!carregando && !erro && lista.length === 0 && (
+                            <p className="aviso-erro" role="status">
+                                {termo ? `Nenhum negócio encontrado para “${termo}”.` : 'Digite um termo no campo de busca.'}
+                            </p>
+                        )}
                         <div className={`busca-lista ${carregando ? 'carregando' : ''}`}>
                             {cards.map((negocio, i) => (
                                 <CardNegocio key={negocio?.id ?? `vazio-${i}`} negocio={negocio} variante="lista" />

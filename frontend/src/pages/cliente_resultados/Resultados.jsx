@@ -36,7 +36,9 @@ function Resultados() {
                         <div>
                             <h1 className="pagina-titulo">{titulo}</h1>
                             <p className="resultados-total">
-                                {lista.length > 0 ? `${lista.length} negócios` : 'Nenhum negócio carregado ainda'}
+                                {carregando ? 'Carregando...' : lista.length > 0
+                                    ? `${lista.length} ${lista.length === 1 ? 'negócio' : 'negócios'}`
+                                    : 'Nenhum negócio nesta categoria ainda'}
                             </p>
                         </div>
                     </header>

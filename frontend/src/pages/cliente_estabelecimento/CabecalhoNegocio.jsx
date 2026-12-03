@@ -12,7 +12,7 @@ import { iniciais } from '../../utils/formatters';
  */
 function CabecalhoNegocio({ negocio, tipo }) {
     const vazio = !negocio;
-    const nota = negocio ? Number(negocio.nota).toFixed(1).replace('.', ',') : '';
+    const nota = negocio?.nota != null ? Number(negocio.nota).toFixed(1).replace('.', ',') : null;
     const distancia = negocio?.distanciaKm != null ? String(negocio.distanciaKm).replace('.', ',') : '';
 
     const selo = (texto, chave) => <span key={chave} className="selo">{texto}</span>;
@@ -40,8 +40,15 @@ function CabecalhoNegocio({ negocio, tipo }) {
                         <span className="esqueleto linha-vazia" />
                     ) : (
                         <>
-                            <span className="selo selo-nota"><Star size={11} /> {nota}</span>
-                            <span className="negocio-avaliacoes">{negocio.totalAvaliacoes} avaliações</span>
+                            {nota != null ? (
+                                <>
+                                    <span className="selo selo-nota"><Star size={11} /> {nota}</span>
+                                    <span className="negocio-avaliacoes">{negocio.totalAvaliacoes} avaliações</span>
+                                </>
+                            ) : (
+                                <span className="selo selo-nota">Novo no STIZY</span>
+                            )}
+                            {negocio.categoria && selo(negocio.categoria, 'categoria')}
                             {negocio.aberto && negocio.horarioFechamento && selo(`Aberto até ${negocio.horarioFechamento}`, 'aberto')}
                             {negocio.atendeHoje && selo('Atende hoje', 'hoje')}
                             {tipo === 'produtos' && selosExtras.slice(0, 2)}

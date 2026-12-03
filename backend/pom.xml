@@ -108,6 +108,15 @@
 				<groupId>org.springframework.boot</groupId>
 				<artifactId>spring-boot-maven-plugin</artifactId>
 			</plugin>
+			<plugin>
+				<!-- Testes sempre no fuso do negócio: pega erros de conversão de hora que
+				     não aparecem numa máquina/CI configurada em UTC. -->
+				<groupId>org.apache.maven.plugins</groupId>
+				<artifactId>maven-surefire-plugin</artifactId>
+				<configuration>
+					<argLine>-Duser.timezone=America/Recife</argLine>
+				</configuration>
+			</plugin>
 		</plugins>
 	</build>
 

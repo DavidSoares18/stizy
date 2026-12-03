@@ -7,6 +7,7 @@ import Resumo, { LinhaResumo } from '../../components/ui/Resumo';
 import useDados from '../../hooks/useDados';
 import { usePedido } from '../../context/PedidoContext';
 import { listarHorarios } from '../../services/negociosService';
+import { remarcarAgendamento } from '../../services/agendamentosService';
 import { formatarMoeda, proximosSeteDias, rotuloDiaCurto } from '../../utils/formatters';
 import { ROTAS } from '../../constants/rotas';
 import './Agendar.css';
@@ -18,8 +19,10 @@ const QUANTIDADE_VAZIOS = 10;
  * Rota: /agendar/:id
  *
  * - 7 dias a partir de hoje (calculados no navegador)
- * - Horários: BACKEND devolve só o que importa; livre=false aparece riscado (RF07)
- *   negociosService.listarHorarios(negocioId, data, servicoId) -> { hora, livre }[]
+ * - Horários: GET /api/negocios/:id/horarios; livre=false aparece riscado (RF07)
+ *   negociosService.listarHorarios(negocioId, data, servicoId) -> { hora, inicioUtc, livre, situacao }[]
+ * - Remarcação (RF08): quando o pedido tem "remarcarId" (vindo da tela Agenda), o botão
+ *   remarca direto (PUT /api/agendamentos/:id/remarcar) em vez de ir para o pagamento.
  */
 function Agendar() {
     const { id } = useParams();
@@ -29,6 +32,9 @@ function Agendar() {
     const dias = useMemo(() => proximosSeteDias(), []);
     const [diaIso, setDiaIso] = useState(dias[0].iso);
     const [horaEscolhida, setHoraEscolhida] = useState(null);
+    const [enviando, setEnviando] = useState(false);
+    const [erroAcao, setErroAcao] = useState('');
+    const remarcando = !!pedido.remarcarId;
 
     const servico = pedido.itens?.[0];
     const diaAtual = dias.find((d) => d.iso === diaIso);
@@ -45,11 +51,34 @@ function Agendar() {
         ? reais
         : Array.from({ length: QUANTIDADE_VAZIOS }, (_, i) => ({ hora: `vazio-${i}`, livre: true, vazio: true }));
 
-    const escolherDia = (iso) => { setDiaIso(iso); setHoraEscolhida(null); };
+    const escolherDia = (iso) => { setDiaIso(iso); setHoraEscolhida(null); setErroAcao(''); };
 
-    const irParaPagamento = () => {
-        atualizarPedido({ dia: diaIso, diaRotulo: rotuloDiaCurto(diaAtual.data), horario: horaEscolhida });
-        navigate(ROTAS.PAGAMENTO);
+    const irParaPagamento = async () => {
+        const escolhido = reais.find((h) => h.hora === horaEscolhida);
+        if (!escolhido?.inicioUtc) return;
+        const dadosHorario = { dia: diaIso, diaRotulo: rotuloDiaCurto(diaAtual.data), horario: horaEscolhida, inicioUtc: escolhido.inicioUtc };
+
+        if (!remarcando) {
+            atualizarPedido(dadosHorario);
+            navigate(ROTAS.PAGAMENTO);
+            return;
+        }
+
+        setEnviando(true);
+        setErroAcao('');
+        try {
+            await remarcarAgendamento(pedido.remarcarId, escolhido.inicioUtc);
+            atualizarPedido({ ...dadosHorario, remarcado: true });
+            navigate(ROTAS.CONFIRMADO);
+        } catch (e) {
+            setErroAcao(e.status === 409
+                ? 'Esse horário acabou de ser ocupado. Escolha outro.'
+                : e.message && e.status !== 0 && e.status < 500 ? e.message : 'Não foi possível remarcar agora. Tente novamente.');
+            setHoraEscolhida(null);
+            recarregar();
+        } finally {
+            setEnviando(false);
+        }
     };
 
     const horaTexto = horaEscolhida && !String(horaEscolhida).startsWith('vazio') ? horaEscolhida : '--:--';
@@ -70,6 +99,13 @@ function Agendar() {
                     </div>
                     <div className="so-mobile"><Passos atual={2} /></div>
 
+                    {!servico && (
+                        <div className="aviso-erro" role="alert">
+                            Escolha um serviço antes de ver os horários.{' '}
+                            <button type="button" className="link-roxo" onClick={() => navigate(ROTAS.ESTABELECIMENTO(id))}>Ver serviços</button>
+                        </div>
+                    )}
+
                     {servico && (
                         <p className="agendar-servico so-mobile">
                             <Scissors size={16} />
@@ -78,7 +114,7 @@ function Agendar() {
                     )}
 
                     <h1 className="pagina-titulo agendar-titulo">
-                        <span className="so-desktop">Escolha o dia e o horário</span>
+                        <span className="so-desktop">{remarcando ? 'Escolha o novo dia e horário' : 'Escolha o dia e o horário'}</span>
                         <span className="so-mobile">Escolha o dia</span>
                     </h1>
 
@@ -118,6 +154,11 @@ function Agendar() {
                         })}
                     </div>
 
+                    {!carregando && !erro && servico && reais.length === 0 && (
+                        <p className="aviso-erro" role="status">Sem atendimento neste dia. Escolha outro dia.</p>
+                    )}
+                    {erroAcao && <p className="campo-erro" role="alert">{erroAcao}</p>}
+
                     <p className="horarios-aviso so-mobile">Riscado = horário já ocupado (bloqueado automaticamente).</p>
                 </div>
 
@@ -126,7 +167,11 @@ function Agendar() {
                         titulo="Resumo"
                         total={total}
                         legendaMobile={dataHora}
-                        botao={<button type="button" className="btn btn-primario" disabled={!horaEscolhida} onClick={irParaPagamento}>Ir para o pagamento</button>}
+                        botao={(
+                            <button type="button" className="btn btn-primario" disabled={!horaEscolhida || enviando} onClick={irParaPagamento}>
+                                {remarcando ? (enviando ? 'Remarcando...' : 'Confirmar novo horário') : 'Ir para o pagamento'}
+                            </button>
+                        )}
                     >
                         <LinhaResumo rotulo="Serviço" valor={servico && !servico.vazio ? servico.nome : '—'} />
                         <LinhaResumo rotulo="Profissional" valor={pedido.negocio?.nome || '—'} />

@@ -16,10 +16,9 @@ spring:
       ddl-auto: validate
     open-in-view: false
     show-sql: false
-    properties:
-      hibernate:
-        jdbc:
-          time_zone: UTC
+    # Sem "hibernate.jdbc.time_zone": os instantes (Instant -> TIMESTAMPTZ) já são gravados em UTC
+    # pelo Hibernate, e essa opção também convertia a hora da grade (LocalTime -> TIME) do fuso
+    # do servidor para UTC: 08:00 virava 11:00 no banco e 22:00 virava 01:00 (recusado pelo CHECK).
 
   flyway:
     enabled: true

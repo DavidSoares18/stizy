@@ -40,11 +40,11 @@ function PagamentoQr() {
             if (ehCompra) {
                 await criarPedido({ negocioId: pedido.negocioId, itens: pedido.itens, entrega: pedido.entrega, pagamento: 'online' });
             } else {
-                await criarAgendamento({ negocioId: pedido.negocioId, servicoId: pedido.itens?.[0]?.id, inicio: pedido.horario, pagamento: 'online' });
+                await criarAgendamento({ negocioId: pedido.negocioId, servicoId: pedido.itens?.[0]?.id, inicioUtc: pedido.inicioUtc });
             }
             navigate(ROTAS.CONFIRMADO);
-        } catch {
-            setErro('Não conseguimos confirmar o pagamento ainda. Tente novamente em instantes.');
+        } catch (e) {
+            setErro(e.status === 501 ? e.message : 'Não conseguimos confirmar o pagamento ainda. Tente novamente em instantes.');
         } finally {
             setVerificando(false);
         }

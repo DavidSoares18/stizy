@@ -32,7 +32,9 @@ function Confirmado() {
                 <p>
                     {ehCompra
                         ? 'Seu pedido foi confirmado e o provedor já foi avisado.'
-                        : 'Seu horário foi reservado e o provedor já foi avisado.'}
+                        : pedido.remarcado
+                            ? 'Seu horário foi remarcado e o anterior foi liberado.'
+                            : 'Seu horário foi reservado e o provedor já foi avisado.'}
                 </p>
                 <div className="confirmado-resumo">
                     <strong>{nomeItens}{negocio ? ` · ${negocio}` : ''}</strong>

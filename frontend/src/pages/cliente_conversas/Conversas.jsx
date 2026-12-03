@@ -56,8 +56,8 @@ function Conversas() {
             const nova = await enviarMensagem(selecionadaId, limpo);
             setEnviadas((atual) => ({ ...atual, [selecionadaId]: [...(atual[selecionadaId] || []), nova] }));
             setTexto('');
-        } catch {
-            setErro('Não foi possível enviar. Tente novamente.');
+        } catch (e) {
+            setErro(e.status === 501 ? e.message : 'Não foi possível enviar. Tente novamente.');
         }
     };
 
