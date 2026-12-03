@@ -1,115 +1,137 @@
-/**
- * Área do provedor: agenda, produtos/estoque e folha de pagamento.
- */
+import { naoDisponivel, requisicao } from './api';
 
 /**
- * Agenda do dia (RF06).
- * BACKEND: GET /provedor/agenda?data=AAAA-MM-DD
+ * Área do provedor: agenda, bloqueios, produtos/estoque e folha de pagamento.
+ * Todas as rotas de /api/provedor exigem login com papel PROFISSIONAL.
+ */
+
+/** Tamanho de cada linha da agenda (stizy.agenda.intervalo-minutos no back-end) */
+const MINUTOS_POR_LINHA = 30;
+
+/** Hora local "HH:mm" de um instante UTC */
+const horaLocal = (iso) => new Intl.DateTimeFormat('pt-BR', { hour: '2-digit', minute: '2-digit' }).format(new Date(iso));
+
+/**
+ * Agenda do dia (RF06). GET /api/provedor/agenda?data=AAAA-MM-DD
  * Resposta: {
  *   resumo: { atendimentos, horariosLivres, previsto },
- *   proximo: { clienteNome, hora, servico, pagamento } | null,
- *   horarios: {
- *     hora: 'HH:mm', livre: boolean,
- *     agendamentoId?, clienteNome?, servico?, pagamento?: 'online' | 'presencial', valor?
- *   }[]
- * Os horários chegam já no fuso do provedor (ou em UTC, convertendo no front - RNF07).
+ *   proximo: Agendamento | null,
+ *   horarios: { hora, inicioUtc, livre, situacao: 'livre'|'ocupado'|'bloqueado'|'passado',
+ *               agendamentoId?, clienteNome?, servico?, pagamento?, valor? }[]
  * }
  */
 export async function obterAgendaDoDia(dataIso) {
-    // BACKEND: return requisicao('GET', `/provedor/agenda?data=${dataIso}`);
-    void dataIso;
-    return { resumo: { atendimentos: null, horariosLivres: null, previsto: null }, proximo: null, horarios: [] };
+    const agenda = await requisicao('GET', `/provedor/agenda?data=${dataIso}`);
+    const p = agenda.proximo;
+    return {
+        resumo: {
+            atendimentos: agenda.resumo.atendimentos,
+            horariosLivres: agenda.resumo.horariosLivres,
+            previsto: Number(agenda.resumo.previsto ?? 0),
+        },
+        proximo: p ? { clienteNome: p.clienteNome, hora: horaLocal(p.inicioUtc), servico: p.titulo, pagamento: p.pagamento } : null,
+        horarios: agenda.horarios.map((h) => ({ ...h, valor: h.valor != null ? Number(h.valor) : null })),
+    };
 }
 
-/**
- * Detalhes de um atendimento (modal "Detalhes do atendimento").
- * BACKEND: GET /provedor/agendamentos/:id
- * Resposta: { clienteNome, servico, hora, pagamento, valor }
- */
+/** Detalhes de um atendimento. GET /api/provedor/agendamentos/:id */
 export async function obterAtendimento(id) {
-    // BACKEND: return requisicao('GET', `/provedor/agendamentos/${id}`);
-    void id;
-    return null;
+    const a = await requisicao('GET', `/provedor/agendamentos/${encodeURIComponent(id)}`);
+    return { clienteNome: a.clienteNome, servico: a.titulo, hora: horaLocal(a.inicioUtc), pagamento: a.pagamento, valor: Number(a.valor) };
 }
 
-/** BACKEND: PUT /provedor/agendamentos/:id/concluir  */
+/** PUT /api/provedor/agendamentos/:id/concluir */
 export async function concluirAtendimento(id) {
-    // BACKEND: return requisicao('PUT', `/provedor/agendamentos/${id}/concluir`);
-    void id;
-    return { ok: true };
+    return requisicao('PUT', `/provedor/agendamentos/${encodeURIComponent(id)}/concluir`);
 }
 
-/**
- * Cliente não compareceu: marca o agendamento como FALTOU.
- * BACKEND (rota futura): PUT /provedor/agendamentos/:id/faltou
- * Enquanto a rota não existir, a chamada real falha e a tela mostra o erro; no modo protótipo (stub) responde ok.
- */
+/** Cliente não compareceu: status FALTOU. PUT /api/provedor/agendamentos/:id/faltou */
 export async function marcarFalta(id) {
-    // BACKEND: return requisicao('PUT', `/provedor/agendamentos/${id}/faltou`);
-    void id;
-    return { ok: true };
-}
-
-/** Bloquear um horário livre (RF17). BACKEND: POST /provedor/bloqueios  body: { data, hora } */
-export async function bloquearHorario(dataIso, hora) {
-    // BACKEND: return requisicao('POST', '/provedor/bloqueios', { data: dataIso, hora });
-    void dataIso; void hora;
-    return { ok: true };
+    return requisicao('PUT', `/provedor/agendamentos/${encodeURIComponent(id)}/faltou`);
 }
 
 /**
- * Registrar ausência/férias (RF14) - bloqueia a agenda no período.
- * BACKEND: POST /provedor/ausencias   body: { inicio, fim, motivo? }
+ * Bloquear um horário livre (RF17): bloqueia a linha inteira da agenda.
+ * POST /api/provedor/bloqueios   body: { inicio, fim, motivo }  (instantes UTC)
  */
-export async function registrarAusencia(dados) {
-    // BACKEND: return requisicao('POST', '/provedor/ausencias', dados);
-    return { ok: true, dados };
+export async function bloquearHorario(inicioUtc, minutos = MINUTOS_POR_LINHA) {
+    const inicio = new Date(inicioUtc);
+    const fim = new Date(inicio.getTime() + minutos * 60_000);
+    return requisicao('POST', '/provedor/bloqueios', {
+        inicio: inicio.toISOString(),
+        fim: fim.toISOString(),
+        motivo: 'Bloqueado pela agenda',
+    });
+}
+
+/**
+ * Registrar ausência/férias (RF14) - bloqueia a agenda nos dias do período (inclusive).
+ * POST /api/provedor/ausencias   body: { dataInicio, dataFim, motivo? }  (datas AAAA-MM-DD)
+ */
+export async function registrarAusencia({ inicio, fim, motivo }) {
+    return requisicao('POST', '/provedor/ausencias', { dataInicio: inicio, dataFim: fim, motivo: motivo || null });
 }
 
 /**
  * Produtos e estoque (RF19).
- * BACKEND: GET /provedor/produtos
- * Resposta: { id, nome, preco, estoque }[]
- *   Situação (calculada no front): estoque 0 = Esgotado | estoque <= 5 = Estoque baixo | senão Em estoque
+ * O back-end ainda não tem produtos (o MVP é de agendamento): a lista fica vazia.
  */
 export async function listarProdutosDoProvedor() {
-    // BACKEND: return requisicao('GET', '/provedor/produtos');
     return [];
 }
 
-/**
- * Salvar produto (novo ou editado).
- * BACKEND: POST /provedor/produtos        (novo)
- *          PUT  /provedor/produtos/:id    (editar)   body: { nome, preco, estoque }
- */
 export async function salvarProduto(produto) {
-    // BACKEND: return requisicao(produto.id ? 'PUT' : 'POST', `/provedor/produtos${produto.id ? `/${produto.id}` : ''}`, produto);
-    return { ok: true, produto };
+    void produto;
+    throw naoDisponivel('O cadastro de produtos');
 }
 
+/** AAAA-MM-DD no fuso local */
+const paraIso = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+
+/** Período da folha -> intervalo de datas (inclusive) */
+function intervaloDoPeriodo(periodo, hoje = new Date()) {
+    if (periodo === 'dia') return { inicio: hoje, fim: hoje };
+    if (periodo === 'ano') return { inicio: new Date(hoje.getFullYear(), 0, 1), fim: new Date(hoje.getFullYear(), 11, 31) };
+    return { inicio: new Date(hoje.getFullYear(), hoje.getMonth(), 1), fim: new Date(hoje.getFullYear(), hoje.getMonth() + 1, 0) };
+}
+
+/** Taxa da plataforma sobre os ganhos (RF18) */
+const TAXA_STIZY = 0.08;
+const arredondar = (v) => Math.round(v * 100) / 100;
+
 /**
- * Folha de pagamento (RF15, RF18).
- * BACKEND: GET /provedor/folha?periodo=dia|mes|ano&referencia=AAAA-MM
- * Resposta: {
- *   referenciaTitulo: 'outubro de 2026',
- *   ganhos, taxaStizy (8% - calculada pelo servidor), liquido,
- *   porServico: { nome, atendimentos?, valor }[],        // inclui "Produtos vendidos"
- *   porFormaPagamento: { online, presencial },
- *   taxa: { valor, vencimento (UTC), paga: boolean }
- * }
+ * Folha de pagamento (RF15, RF18), montada a partir do relatório do back-end (EXTRA-05).
+ * GET /api/provedor/relatorios?inicio=AAAA-MM-DD&fim=AAAA-MM-DD
+ *   -> { faturamento (concluídos), previsto, porServico: { nome, atendimentos, faturamento }[] ... }
+ * Ganhos = faturamento dos atendimentos concluídos no período. Todos os pagamentos são presenciais
+ * (pagamento online fora do MVP). A taxa de 8% é só exibida: ainda não há cobrança no back-end.
  */
 export async function obterFolha(periodo) {
-    // BACKEND: return requisicao('GET', `/provedor/folha?periodo=${periodo}`);
-    void periodo;
-    return null;
+    const hoje = new Date();
+    const { inicio, fim } = intervaloDoPeriodo(periodo, hoje);
+    const r = await requisicao('GET', `/provedor/relatorios?inicio=${paraIso(inicio)}&fim=${paraIso(fim)}`);
+
+    const ganhos = Number(r.faturamento ?? 0);
+    const taxaStizy = arredondar(ganhos * TAXA_STIZY);
+    const formatoTitulo = periodo === 'dia'
+        ? { day: 'numeric', month: 'long', year: 'numeric' }
+        : periodo === 'ano' ? { year: 'numeric' } : { month: 'long', year: 'numeric' };
+
+    return {
+        referenciaTitulo: new Intl.DateTimeFormat('pt-BR', formatoTitulo).format(hoje),
+        ganhos,
+        taxaStizy,
+        liquido: arredondar(ganhos - taxaStizy),
+        previsto: Number(r.previsto ?? 0),
+        totalAgendamentos: r.totalAgendamentos,
+        porServico: (r.porServico || []).map((s) => ({ nome: s.nome, atendimentos: s.atendimentos, valor: Number(s.faturamento) })),
+        porFormaPagamento: { online: 0, presencial: ganhos },
+        taxa: { valor: taxaStizy, vencimento: null, paga: false },
+    };
 }
 
-/**
- * Pagar a taxa mensal de 8% à plataforma.
- * BACKEND: POST /provedor/folha/pagar-taxa   body: { referencia }
- */
+/** Pagar a taxa mensal de 8% à plataforma: ainda não há rota no back-end. */
 export async function pagarTaxa(referencia) {
-    // BACKEND: return requisicao('POST', '/provedor/folha/pagar-taxa', { referencia });
     void referencia;
-    return { ok: true };
+    throw naoDisponivel('O pagamento da taxa');
 }

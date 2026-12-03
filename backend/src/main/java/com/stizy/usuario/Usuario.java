@@ -1,6 +1,7 @@
 package com.stizy.usuario;
 
 import jakarta.persistence.*;
+import java.time.Instant;
 import java.util.UUID;
 
 @Entity
@@ -23,6 +24,19 @@ public class Usuario {
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 20)
     private Papel papel;
+
+    // Dados de contato do cadastro (V5). Opcionais: só o essencial (LGPD, RNF06).
+    @Column(length = 11)
+    private String celular;
+
+    @Column(length = 80)
+    private String bairro;
+
+    @Column(length = 80)
+    private String cidade;
+
+    @Column(name = "termos_aceitos_em")
+    private Instant termosAceitosEm;
 
     protected Usuario() {
     }
@@ -57,5 +71,39 @@ public class Usuario {
 
     public Papel getPapel() {
         return papel;
+    }
+
+    public String getCelular() {
+        return celular;
+    }
+
+    public String getBairro() {
+        return bairro;
+    }
+
+    public String getCidade() {
+        return cidade;
+    }
+
+    public Instant getTermosAceitosEm() {
+        return termosAceitosEm;
+    }
+
+    public void alterarNome(String nome) {
+        this.nome = nome;
+    }
+
+    public void alterarEmail(String email) {
+        this.email = email;
+    }
+
+    public void definirContato(String celular, String bairro, String cidade) {
+        this.celular = celular;
+        this.bairro = bairro;
+        this.cidade = cidade;
+    }
+
+    public void registrarAceiteDosTermos(Instant quando) {
+        this.termosAceitosEm = quando;
     }
 }

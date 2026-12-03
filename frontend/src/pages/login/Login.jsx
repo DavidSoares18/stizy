@@ -52,16 +52,18 @@ function Login() {
             login(resposta);
             navigate(resposta.usuario.perfil === 'provedor' ? ROTAS.PROVEDOR_AGENDA : ROTAS.INICIO);
         } catch (e2) {
-            setErro(e2.status === 401 ? 'E-mail ou senha incorretos.' : 'Não foi possível entrar agora. Tente novamente.');
+            setErro(e2.status === 401
+                ? 'E-mail ou senha incorretos.'
+                : e2.status === 0 ? e2.message : 'Não foi possível entrar agora. Tente novamente.');
         } finally {
             setCarregando(false);
         }
     };
 
-    // Botões de protótipo: só preenchem o formulário com uma conta de teste
+    // Atalhos de demonstração: preenchem o formulário com as contas criadas por docs/popular_dados_demo.sh
     const preencher = (tipo) => {
         setEmail(`${tipo}@teste.com`);
-        setSenha('12345678');
+        setSenha('stizy12345');
         setErro('');
     };
 
@@ -120,7 +122,7 @@ function Login() {
                     </button>
 
                     <div className="login-prototipo">
-                        <span>Protótipo · preencher com uma conta de teste</span>
+                        <span>Demonstração · preencher com uma conta de teste</span>
                         <div>
                             <button type="button" className="chip" onClick={() => preencher('cliente')}>Conta de cliente</button>
                             <button type="button" className="chip" onClick={() => preencher('provedor')}>Conta de provedor</button>

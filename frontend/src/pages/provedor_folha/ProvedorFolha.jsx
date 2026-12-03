@@ -45,8 +45,8 @@ function ProvedorFolha() {
             await pagarTaxa(referencia);
             setModal('paga');
             recarregar();
-        } catch {
-            setErroPagar('Não foi possível pagar agora. Tente novamente.');
+        } catch (e) {
+            setErroPagar(e.status === 501 ? e.message : 'Não foi possível pagar agora. Tente novamente.');
         } finally {
             setPagando(false);
         }
@@ -84,7 +84,9 @@ function ProvedorFolha() {
                     <div className="folha-detalhes">
                         <section className="folha-bloco cinza">
                             <h2>Faturamento por serviço</h2>
-                            {servicos.length === 0 ? (
+                            {servicos.length === 0 && folha ? (
+                                <p className="folha-linha"><span>Nenhum atendimento concluído neste período.</span></p>
+                            ) : servicos.length === 0 ? (
                                 [0, 1, 2].map((n) => (
                                     <div key={n} className="folha-linha"><span className="esqueleto" style={{ width: 150, height: 14 }} /><span className="esqueleto" style={{ width: 70, height: 14 }} /></div>
                                 ))
@@ -106,7 +108,7 @@ function ProvedorFolha() {
 
                 <aside className="pagina-lateral folha-lateral">
                     <section className="folha-taxa">
-                        <span className="selo selo-amarelo">Vence em {vencimento}</span>
+                        {taxa?.vencimento && <span className="selo selo-amarelo">Vence em {vencimento}</span>}
                         <p className="folha-taxa-rotulo">Taxa a pagar à STIZY</p>
                         {taxa?.valor != null ? <strong className="folha-taxa-valor">{formatarMoeda(taxa.valor)}</strong> : <span className="esqueleto folha-taxa-vazia" />}
                         <small>

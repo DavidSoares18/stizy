@@ -69,11 +69,16 @@ BEGIN
 END $$;
 
 -- Atalhos para escrever os testes com nomes em vez de UUIDs.
+-- Procuram SÓ os usuários de teste (e-mail <nome>@teste.stizy) e os serviços deles, para o script
+-- funcionar também num banco que já tem dados (ex.: outro serviço chamado "Barba").
 CREATE FUNCTION pg_temp.usuario(p_nome TEXT) RETURNS UUID
-LANGUAGE sql AS $$ SELECT id FROM usuarios WHERE nome = p_nome $$;
+LANGUAGE sql AS $$ SELECT id FROM usuarios WHERE email = lower(p_nome) || '@teste.stizy' $$;
 
 CREATE FUNCTION pg_temp.servico(p_nome TEXT) RETURNS UUID
-LANGUAGE sql AS $$ SELECT id FROM servicos WHERE nome = p_nome $$;
+LANGUAGE sql AS $$
+    SELECT s.id FROM servicos s JOIN usuarios u ON u.id = s.profissional_id
+     WHERE s.nome = p_nome AND u.email IN ('ana@teste.stizy', 'bruno@teste.stizy', 'edu@teste.stizy')
+$$;
 
 CREATE FUNCTION pg_temp.faixa(p_profissional TEXT, p_dia INTEGER, p_inicio TIME, p_fim TIME)
 RETURNS INTEGER LANGUAGE sql AS $$
@@ -100,7 +105,7 @@ BEGIN
     SELECT gen_random_uuid(), pg_temp.usuario(p_cliente), pg_temp.usuario(p_profissional), s.id,
            p_inicio, p_inicio + s.duracao_minutos * INTERVAL '1 minute', s.preco
       FROM servicos s
-     WHERE s.nome = p_servico;
+     WHERE s.id = pg_temp.servico(p_servico);
     GET DIAGNOSTICS v_linhas = ROW_COUNT;
     IF v_linhas <> 1 THEN
         RAISE EXCEPTION 'serviço % não encontrado', p_servico;
@@ -314,16 +319,16 @@ CALL pg_temp.aceita('As 12 categorias do front (categorias.js) são aceitas',
 CALL pg_temp.aceita('Carla informa celular, bairro, cidade e aceita os termos',
     $$ UPDATE usuarios
           SET celular = '81999998888', bairro = 'Centro', cidade = 'Belo Jardim, PE', termos_aceitos_em = now()
-        WHERE nome = 'Carla' $$);
+        WHERE id = pg_temp.usuario('Carla') $$);
 CALL pg_temp.recusa('Celular com máscara, (81) 99999-8888: maior que a coluna',
     '22001',
-    $$ UPDATE usuarios SET celular = '(81) 99999-8888' WHERE nome = 'Diego' $$);
+    $$ UPDATE usuarios SET celular = '(81) 99999-8888' WHERE id = pg_temp.usuario('Diego') $$);
 CALL pg_temp.recusa('Celular com dígitos a menos',
     'chk_usuarios_celular',
-    $$ UPDATE usuarios SET celular = '9999888' WHERE nome = 'Diego' $$);
+    $$ UPDATE usuarios SET celular = '9999888' WHERE id = pg_temp.usuario('Diego') $$);
 CALL pg_temp.recusa('Celular com traço: 81 9999-88',
     'chk_usuarios_celular',
-    $$ UPDATE usuarios SET celular = '81 9999-88' WHERE nome = 'Diego' $$);
+    $$ UPDATE usuarios SET celular = '81 9999-88' WHERE id = pg_temp.usuario('Diego') $$);
 CALL pg_temp.aceita('Cadastro como o de hoje (só nome, e-mail, senha e papel) continua valendo',
     $$ INSERT INTO usuarios (id, nome, email, senha_hash, papel)
        VALUES (gen_random_uuid(), 'Fábio', 'fabio@teste.stizy', 'x', 'CLIENTE') $$);

@@ -22,14 +22,13 @@ const formatarNota = (n) => Number(n).toFixed(1).replace('.', ',');
  * ('horario' | 'combinar' | 'produtos'). Quando houver dados, vale negocio.tipo.
  */
 function CardNegocio({ negocio, variante = 'carrossel', tipoPadrao = 'horario' }) {
-    // ----- Card vazio (aguardando o backend) -----
+    // ----- Card vazio (carregando ou lista sem negócios): não é clicável -----
     if (!negocio) {
-        // O link usa o id "exemplo" só para o protótipo ser navegável.
+        void tipoPadrao;
         return (
-            <Link
-                to={ROTAS.ESTABELECIMENTO('exemplo', tipoPadrao)}
+            <span
                 className={`card-negocio ${variante} vazio`}
-                aria-label="Negócio (aguardando dados do backend)"
+                aria-hidden="true"
             >
                 <Avatar />
                 <span className="card-negocio-texto">
@@ -41,12 +40,16 @@ function CardNegocio({ negocio, variante = 'carrossel', tipoPadrao = 'horario' }
                 </span>
                 <span className="esqueleto selo-vazio lateral" />
                 {variante === 'lista' && <ChevronRight className="card-negocio-seta" size={20} />}
-            </Link>
+            </span>
         );
     }
 
     // ----- Card preenchido -----
-    const distancia = String(negocio.distanciaKm).replace('.', ',');
+    // Distância e nota ainda não existem no back-end: mostra o bairro/cidade e o selo "Novo"
+    const distancia = negocio.distanciaKm != null ? `${String(negocio.distanciaKm).replace('.', ',')} km` : negocio.local;
+    const nota = negocio.nota != null
+        ? <><Star size={11} /> {formatarNota(negocio.nota)}</>
+        : 'Novo';
 
     return (
         <Link
@@ -56,13 +59,13 @@ function CardNegocio({ negocio, variante = 'carrossel', tipoPadrao = 'horario' }
             <Avatar iniciais={iniciais(negocio.nome)} />
             <span className="card-negocio-texto">
                 <strong className="card-negocio-nome">{negocio.nome}</strong>
-                <span className="card-negocio-sub">{negocio.categoria} · {distancia} km</span>
+                <span className="card-negocio-sub">{[negocio.categoria, distancia].filter(Boolean).join(' · ')}</span>
                 <span className="card-negocio-selos">
-                    <span className="selo selo-nota"><Star size={11} /> {formatarNota(negocio.nota)}</span>
+                    <span className="selo selo-nota">{nota}</span>
                     {negocio.aberto && <span className="selo">Aberto</span>}
                 </span>
             </span>
-            <span className="selo selo-nota lateral"><Star size={11} /> {formatarNota(negocio.nota)}</span>
+            <span className="selo selo-nota lateral">{nota}</span>
             {variante === 'lista' && <ChevronRight className="card-negocio-seta" size={20} />}
         </Link>
     );

@@ -67,16 +67,19 @@ function CadastroCliente() {
         setEnviando(true);
         setErroGeral('');
         try {
-            // BACKEND: enviar também "foto" (File) em multipart/form-data
-            await cadastrarCliente({ ...dados, foto });
-            // BACKEND: se a API devolver token/usuário no cadastro, use essa resposta aqui.
-            login({
-                token: 'token-de-prototipo',
-                usuario: { nome: dados.nome.trim(), email: dados.email.trim(), perfil: 'cliente' },
-            });
+            // A foto ainda não é enviada (o back-end não guarda imagens)
+            void foto;
+            const sessao = await cadastrarCliente(dados);
+            login(sessao);
             setContaCriada(true);
-        } catch {
-            setErroGeral('Não foi possível criar a conta agora. Tente novamente.');
+        } catch (e) {
+            if (e.status === 409) {
+                setErroGeral('Este e-mail já tem uma conta. Entre com ele ou use outro e-mail.');
+            } else if (e.status === 400) {
+                setErroGeral(e.campos ? Object.values(e.campos).join(' ') : e.message);
+            } else {
+                setErroGeral(e.status === 0 ? e.message : 'Não foi possível criar a conta agora. Tente novamente.');
+            }
         } finally {
             setEnviando(false);
         }

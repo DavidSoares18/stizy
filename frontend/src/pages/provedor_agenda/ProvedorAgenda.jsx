@@ -20,6 +20,12 @@ function SeloPagamento({ pagamento }) {
         : <span className="selo">No local</span>;
 }
 
+/** Mensagem da API para erros 4xx (ex.: 409 "conflita com outro registro"), senão a genérica */
+const mensagemDe = (e, generica) => (e?.status >= 400 && e.status < 500 && e.message !== 'Falha na requisição' ? e.message : generica);
+
+/** Rótulo de uma linha sem agendamento que não está livre */
+const SITUACAO = { bloqueado: 'Bloqueado', passado: 'Horário encerrado', ocupado: 'Ocupado' };
+
 /** Número do resumo: mostra "—" enquanto o backend não preencher */
 const Numero = ({ valor, formatar }) => (valor == null ? <span className="esqueleto numero-vazio" /> : <strong>{formatar ? formatar(valor) : valor}</strong>);
 
@@ -45,13 +51,13 @@ function ProvedorAgenda() {
         ? agenda.horarios
         : Array.from({ length: LINHAS_VAZIAS }, (_, i) => ({ hora: `vazio-${i}`, vazio: true }));
 
-    const bloquear = async (hora) => {
+    const bloquear = async (linha) => {
         setErroAcao('');
         try {
-            await bloquearHorario(dataIso, hora);
+            await bloquearHorario(linha.inicioUtc);
             recarregar();
-        } catch {
-            setErroAcao('Não foi possível bloquear o horário. Tente novamente.');
+        } catch (e) {
+            setErroAcao(mensagemDe(e, 'Não foi possível bloquear o horário. Tente novamente.'));
         }
     };
 
@@ -61,8 +67,8 @@ function ProvedorAgenda() {
             await concluirAtendimento(atendimento.agendamentoId);
             setAtendimento(null);
             recarregar();
-        } catch {
-            setErroAcao('Não foi possível concluir o atendimento. Tente novamente.');
+        } catch (e) {
+            setErroAcao(mensagemDe(e, 'Não foi possível concluir o atendimento. Tente novamente.'));
         }
     };
 
@@ -72,8 +78,8 @@ function ProvedorAgenda() {
             await marcarFalta(atendimento.agendamentoId);
             setAtendimento(null);
             recarregar();
-        } catch {
-            setErroAcao('Não foi possível registrar a falta. Tente novamente.');
+        } catch (e) {
+            setErroAcao(mensagemDe(e, 'Não foi possível registrar a falta. Tente novamente.'));
         }
     };
 
@@ -109,7 +115,7 @@ function ProvedorAgenda() {
                             <button type="button" className="link-roxo" onClick={recarregar}>Tentar novamente</button>
                         </div>
                     )}
-                    {erroAcao && <p className="campo-erro" role="alert">{erroAcao}</p>}
+                    {erroAcao && !atendimento && <p className="campo-erro" role="alert">{erroAcao}</p>}
 
                     <ul className="agenda-prov-lista">
                         {linhas.map((h) => {
@@ -129,10 +135,15 @@ function ProvedorAgenda() {
                                         <>
                                             <strong className="agenda-prov-hora">{h.hora}</strong>
                                             <span className="agenda-prov-info livre-texto">Horário livre</span>
-                                            <button type="button" className="btn btn-contorno btn-pequeno" onClick={() => bloquear(h.hora)}>Bloquear</button>
+                                            <button type="button" className="btn btn-contorno btn-pequeno" onClick={() => bloquear(h)}>Bloquear</button>
+                                        </>
+                                    ) : !h.agendamentoId ? (
+                                        <>
+                                            <strong className="agenda-prov-hora">{h.hora}</strong>
+                                            <span className="agenda-prov-info livre-texto">{SITUACAO[h.situacao] || 'Indisponível'}</span>
                                         </>
                                     ) : (
-                                        <button type="button" className="agenda-prov-ocupado" onClick={() => setAtendimento(h)}>
+                                        <button type="button" className="agenda-prov-ocupado" onClick={() => { setErroAcao(''); setAtendimento(h); }}>
                                             <strong className="agenda-prov-hora">{h.hora}</strong>
                                             <span className="agenda-prov-info">
                                                 <strong>{h.servico}</strong>
@@ -189,21 +200,22 @@ function ProvedorAgenda() {
                     <div><dt>Pagamento</dt><dd>{atendimento?.pagamento === 'online' ? 'Pago online' : 'No local'}</dd></div>
                     <div><dt>Valor</dt><dd>{atendimento?.valor != null ? formatarMoeda(atendimento.valor) : '—'}</dd></div>
                 </dl>
+                {erroAcao && <p className="campo-erro" role="alert">{erroAcao}</p>}
                 <div className="modal-acoes">
-                    <button type="button" className="btn btn-contorno" onClick={() => setAtendimento(null)}>Fechar</button>
+                    <button type="button" className="btn btn-contorno" onClick={() => { setAtendimento(null); setErroAcao(''); }}>Fechar</button>
                     <button type="button" className="btn btn-contorno forte" onClick={registrarFalta}>Cliente faltou</button>
                     <button type="button" className="btn btn-primario" onClick={concluir}>Concluir atendimento</button>
                 </div>
             </Modal>
 
             {/* Modal: ausência ou férias (RF14). Renderizado só quando aberto para limpar o formulário */}
-            {ausenciaAberta && <ModalAusencia onFechar={() => setAusenciaAberta(false)} />}
+            {ausenciaAberta && <ModalAusencia onFechar={() => setAusenciaAberta(false)} onRegistrado={recarregar} />}
         </>
     );
 }
 
 /** Modal "Registrar ausência ou férias": bloqueia a agenda no período (RF14) */
-function ModalAusencia({ onFechar }) {
+function ModalAusencia({ onFechar, onRegistrado }) {
     const [inicio, setInicio] = useState('');
     const [fim, setFim] = useState('');
     const [motivo, setMotivo] = useState('');
@@ -217,9 +229,10 @@ function ModalAusencia({ onFechar }) {
         setSalvando(true);
         try {
             await registrarAusencia({ inicio, fim, motivo: motivo.trim() || null });
+            onRegistrado?.();
             onFechar();
-        } catch {
-            setErro('Não foi possível registrar agora. Tente novamente.');
+        } catch (e) {
+            setErro(mensagemDe(e, 'Não foi possível registrar agora. Tente novamente.'));
         } finally {
             setSalvando(false);
         }

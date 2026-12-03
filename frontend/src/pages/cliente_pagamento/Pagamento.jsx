@@ -52,13 +52,17 @@ function Pagamento() {
             if (ehCompra) {
                 await criarPedido({ negocioId: pedido.negocioId, itens: pedido.itens, entrega: pedido.entrega, pagamento: 'presencial' });
             } else {
-                await criarAgendamento({ negocioId: pedido.negocioId, servicoId: pedido.itens?.[0]?.id, inicio: pedido.horario, pagamento: 'presencial' });
+                await criarAgendamento({ negocioId: pedido.negocioId, servicoId: pedido.itens?.[0]?.id, inicioUtc: pedido.inicioUtc });
             }
             navigate(ROTAS.CONFIRMADO);
         } catch (e) {
-            setErro(e.status === 409
-                ? 'Esse horário/produto acabou de ser reservado por outra pessoa. Escolha outro.'
-                : 'Não foi possível confirmar agora. Tente novamente.');
+            if (e.status === 409 && !ehCompra) {
+                setErro('Esse horário acabou de ser reservado por outra pessoa. Volte e escolha outro.');
+            } else if (e.status === 501 || (e.status >= 400 && e.status < 500 && e.status !== 401)) {
+                setErro(e.message);
+            } else {
+                setErro(e.status === 0 ? e.message : 'Não foi possível confirmar agora. Tente novamente.');
+            }
         } finally {
             setEnviando(false);
         }

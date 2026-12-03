@@ -64,6 +64,22 @@ public class AutenticacaoService {
             request.papel()
         );
 
+        String celular = request.celular() == null ? null : request.celular().replaceAll("\\D", "");
+        if (celular != null && !celular.isEmpty() && !celular.matches("\\d{10,11}")) {
+            throw new ResponseStatusException(
+                HttpStatus.BAD_REQUEST,
+                "Celular deve ter DDD e número (10 ou 11 dígitos)."
+            );
+        }
+        usuario.definirContato(
+            vazioParaNulo(celular),
+            vazioParaNulo(request.bairro()),
+            vazioParaNulo(request.cidade())
+        );
+        if (Boolean.TRUE.equals(request.aceitouTermos())) {
+            usuario.registrarAceiteDosTermos(Instant.now());
+        }
+
         try {
             Usuario salvo = repository.saveAndFlush(usuario);
             return UsuarioResponse.de(salvo);
@@ -134,6 +150,10 @@ public class AutenticacaoService {
                 );
 
         return UsuarioResponse.de(usuario);
+    }
+
+    private static String vazioParaNulo(String valor) {
+        return valor == null || valor.isBlank() ? null : valor.strip();
     }
 
     private String normalizarEmail(String email) {

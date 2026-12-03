@@ -23,12 +23,15 @@ function ModalEditarPerfil({ aberto, onFechar, titulo = 'Editar perfil' }) {
         }
         setSalvando(true);
         try {
-            await atualizarPerfil({ nome: nome.trim(), email: email.trim() });
-            atualizarUsuario({ nome: nome.trim(), email: email.trim() });
+            const atualizado = await atualizarPerfil({ nome: nome.trim(), email: email.trim() });
+            atualizarUsuario({ nome: atualizado.nome, email: atualizado.email });
             setErro('');
             onFechar();
-        } catch {
-            setErro('Não foi possível salvar agora. Tente novamente.');
+        } catch (e2) {
+            setErro(e2.status === 409
+                ? 'Este e-mail já é usado por outra conta.'
+                : e2.status === 400 ? (e2.campos ? Object.values(e2.campos).join(' ') : e2.message)
+                    : 'Não foi possível salvar agora. Tente novamente.');
         } finally {
             setSalvando(false);
         }

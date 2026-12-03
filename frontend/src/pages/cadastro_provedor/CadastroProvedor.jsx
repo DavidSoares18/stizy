@@ -13,7 +13,7 @@ import { CATEGORIAS } from '../../constants/categorias';
 import './CadastroProvedor.css';
 
 const PASSOS = [
-    { titulo: 'Identidade do negócio', descricao: 'Como seus clientes vão ver você' },
+    { titulo: 'Identidade do negócio', descricao: 'Sua conta e como os clientes vão ver você' },
     { titulo: 'O que você oferece', descricao: 'Serviços ou produtos' },
     { titulo: 'Seus serviços e produtos', descricao: 'Preços, durações e estoque' },
     { titulo: 'Dias e horários', descricao: 'Quando você atende' },
@@ -40,6 +40,7 @@ let proximoId = 1;
 const novoItem = () => ({ id: proximoId++, nome: '', duracao: '', duracaoACombinar: false, preco: '', precoACombinar: false, estoque: '' });
 
 const DADOS_INICIAIS = {
+    nomeResponsavel: '', email: '', senha: '', confirmarSenha: '',
     nomeNegocio: '', descricao: '',
     oferece: 'servicos', categoria: '',
     itens: [novoItem()],
@@ -59,12 +60,17 @@ function lerRascunho() {
             proximoId = Math.max(proximoId, ...salvo.dados.itens.map((i) => i.id + 1));
             // rascunhos antigos: descarta CPF/CNPJ (LGPD) e o tipo de negócio em texto livre
             const { documento, documentoTipo, tipoNegocio, ...resto } = salvo.dados; // eslint-disable-line no-unused-vars
-            const dados = { ...DADOS_INICIAIS, ...resto };
+            const dados = { ...DADOS_INICIAIS, ...resto, senha: '', confirmarSenha: '' };
             if (!CATEGORIAS.some((c) => c.slug === dados.categoria)) dados.categoria = '';
             return { dados, passo: Math.min(salvo.passo || 0, PASSOS.length - 1) };
         }
     } catch { /* sem rascunho */ }
     return { dados: DADOS_INICIAIS, passo: 0 };
+}
+
+/** 409 no cadastro da conta = e-mail repetido (passo 0). Outros 409 vêm das chamadas seguintes. */
+function passoDoErro(e) {
+    return /e-?mail/i.test(e.message || '') ? 0 : null;
 }
 
 /** Cartão de opção com "bolinha" (rádio) usado nas escolhas do cadastro */
@@ -125,6 +131,12 @@ function CadastroProvedor() {
         const novos = {};
         switch (passo) {
             case 0:
+                if (dados.nomeResponsavel.trim().split(/\s+/).length < 2) novos.nomeResponsavel = 'Informe seu nome e sobrenome.';
+                if (!/^\S+@\S+\.\S+$/.test(dados.email)) novos.email = 'Digite um e-mail válido.';
+                if (dados.senha.length < 8 || !/[A-Za-z]/.test(dados.senha) || !/\d/.test(dados.senha)) {
+                    novos.senha = 'Use 8 ou mais caracteres, com letras e números.';
+                }
+                if (dados.confirmarSenha !== dados.senha) novos.confirmarSenha = 'As senhas não conferem.';
                 if (!dados.nomeNegocio.trim()) novos.nomeNegocio = 'Informe o nome do seu serviço ou negócio.';
                 break;
             case 1:
@@ -171,16 +183,19 @@ function CadastroProvedor() {
         setEnviando(true);
         setErroGeral('');
         try {
-            await cadastrarProvedor(dados);
-            localStorage.removeItem(STORAGE_KEYS.RASCUNHO_PROVEDOR);
-            // BACKEND: o cadastro deve devolver token + usuário. Aqui é só protótipo.
-            login({
-                token: 'token-de-prototipo',
-                usuario: { nome: dados.nomeNegocio.trim(), email: '', perfil: 'provedor' },
-            });
+            const sessao = await cadastrarProvedor(dados);
+            try { localStorage.removeItem(STORAGE_KEYS.RASCUNHO_PROVEDOR); } catch { /* sem storage */ }
+            login(sessao);
             setModal('concluido');
-        } catch {
-            setErroGeral('Não foi possível concluir o cadastro agora. Tente novamente.');
+        } catch (e) {
+            if (e.status === 409 && passoDoErro(e) === 0) {
+                setPasso(0);
+                setErros({ email: 'Este e-mail já tem uma conta. Entre com ele ou use outro e-mail.' });
+            } else if (e.status === 400) {
+                setErroGeral(e.campos ? Object.values(e.campos).join(' ') : e.message);
+            } else {
+                setErroGeral(e.status === 0 ? e.message : 'Não foi possível concluir o cadastro agora. Tente novamente.');
+            }
         } finally {
             setEnviando(false);
         }
@@ -188,7 +203,9 @@ function CadastroProvedor() {
 
     const salvarEContinuarDepois = async () => {
         try {
-            localStorage.setItem(STORAGE_KEYS.RASCUNHO_PROVEDOR, JSON.stringify({ dados, passo }));
+            // A senha nunca vai para o rascunho
+            const { senha, confirmarSenha, ...semSenha } = dados; // eslint-disable-line no-unused-vars
+            localStorage.setItem(STORAGE_KEYS.RASCUNHO_PROVEDOR, JSON.stringify({ dados: semSenha, passo }));
             await salvarRascunhoProvedor(dados);
         } catch { /* mesmo sem storage, avisa o usuário */ }
         setModal('rascunho');
@@ -220,6 +237,32 @@ function CadastroProvedor() {
                             descricao="PNG ou JPG, até 5 MB. Ela aparece no seu card para os clientes."
                             onEscolher={setFoto}
                         />
+                        <div className="campo">
+                            <label htmlFor="cp-responsavel">Seu nome completo</label>
+                            <input id="cp-responsavel" value={dados.nomeResponsavel} placeholder="Ex.: José da Silva" autoComplete="name"
+                                onChange={(e) => atualizar('nomeResponsavel', e.target.value)} />
+                            {erro('nomeResponsavel')}
+                        </div>
+                        <div className="campo">
+                            <label htmlFor="cp-email">E-mail de acesso</label>
+                            <input id="cp-email" type="email" value={dados.email} placeholder="voce@email.com" autoComplete="email"
+                                onChange={(e) => atualizar('email', e.target.value)} />
+                            {erro('email')}
+                        </div>
+                        <div className="linha">
+                            <div className="campo">
+                                <label htmlFor="cp-senha">Senha</label>
+                                <input id="cp-senha" type="password" value={dados.senha} placeholder="Mínimo de 8 caracteres" autoComplete="new-password"
+                                    onChange={(e) => atualizar('senha', e.target.value)} />
+                                {erro('senha')}
+                            </div>
+                            <div className="campo">
+                                <label htmlFor="cp-confirmar">Confirmar senha</label>
+                                <input id="cp-confirmar" type="password" value={dados.confirmarSenha} placeholder="Repita a senha" autoComplete="new-password"
+                                    onChange={(e) => atualizar('confirmarSenha', e.target.value)} />
+                                {erro('confirmarSenha')}
+                            </div>
+                        </div>
                         <div className="campo">
                             <label htmlFor="cp-nome">Nome do serviço ou negócio</label>
                             <input id="cp-nome" value={dados.nomeNegocio} placeholder="Ex.: Seu Zé Barbeiro"

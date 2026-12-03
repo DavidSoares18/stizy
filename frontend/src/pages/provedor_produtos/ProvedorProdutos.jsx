@@ -145,8 +145,8 @@ function ModalProduto({ produto, onFechar, onSalvo }) {
         try {
             await salvarProduto({ id: produto?.id, nome: nome.trim(), preco: valor, estoque });
             onSalvo();
-        } catch {
-            setErro('Não foi possível salvar agora. Tente novamente.');
+        } catch (e) {
+            setErro(e.status === 501 ? e.message : 'Não foi possível salvar agora. Tente novamente.');
         } finally {
             setSalvando(false);
         }

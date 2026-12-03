@@ -1,103 +1,131 @@
+import { requisicao } from './api';
+import { CATEGORIAS, SECOES_INICIO } from '../constants/categorias';
+
 /**
  * Negócios (provedores) vistos pelo cliente: listas, busca, detalhe,
- * serviços, produtos e avaliações.
+ * serviços, produtos e avaliações. Rotas públicas de /api/negocios.
  *
- * Todas as funções devolvem listas VAZIAS por enquanto. As telas mostram
- * cards vazios até o backend preencher.
- *
- * Formato esperado de um "negócio" (card):
+ * Formato de um "negócio" no front (card e cabeçalho):
  *   {
- *     id, nome, categoria, distanciaKm, nota, aberto: boolean,
- *     tipo: 'horario' | 'combinar' | 'produtos'
+ *     id, nome, descricao, categoria (nome legível), categoriaSlug,
+ *     endereco, bairro, cidade, local ("Centro · Belo Jardim, PE"),
+ *     tipo: 'horario' | 'combinar' | 'produtos',
+ *     nota, totalAvaliacoes, distanciaKm, aberto   -> ainda não existem no back-end (null)
+ *     aceitaPagamentoStizy                        -> false: pagamento online fora do escopo do MVP
  *   }
  */
 
+/** Converte o NegocioResponse da API para o formato das telas */
+export function paraNegocioDoFront(n) {
+    if (!n) return null;
+    const categoria = CATEGORIAS.find((c) => c.slug === n.categoria);
+    const endereco = [n.endereco, n.complemento].filter(Boolean).join(', ');
+    return {
+        id: n.id,
+        nome: n.nome,
+        descricao: n.descricao,
+        categoria: categoria?.nome || n.categoria,
+        categoriaSlug: n.categoria,
+        endereco: [endereco, n.bairro, n.cidade].filter(Boolean).join(' · ') || null,
+        bairro: n.bairro,
+        cidade: n.cidade,
+        local: [n.bairro, n.cidade].filter(Boolean).join(' · ') || null,
+        tipo: n.tipo || 'horario',
+        linkPublico: n.linkPublico,
+        nota: null,
+        totalAvaliacoes: null,
+        distanciaKm: null,
+        aberto: undefined,
+        aceitaPagamentoStizy: false,
+    };
+}
+
+/** Categorias de cada seção da tela de início (não há recomendação/geolocalização no back-end ainda) */
+const CATEGORIAS_DA_SECAO = {
+    alimentos: CATEGORIAS.filter((c) => c.tipoPadrao === 'produtos').map((c) => c.slug),
+    'mao-de-obra': CATEGORIAS.filter((c) => c.tipoPadrao !== 'produtos').map((c) => c.slug),
+};
+
 /**
  * Lista de negócios de uma seção da tela de início ou de uma categoria.
- * BACKEND: GET /negocios?secao=:slug     (slug: perto-de-voce | de-acordo-com-o-que-voce-pediu | alimentos | mao-de-obra)
- *          GET /negocios?categoria=:slug (slug: barbearia | salao | gas-e-agua | ...)
- * Resposta: Negocio[]   (ordenados por distância; o total vira "26 negócios")
+ *   categoria (barbearia, salao...)  -> GET /api/negocios?categoria=:slug
+ *   seção do início                  -> GET /api/negocios (filtrado aqui pelas categorias da seção)
  */
 export async function listarNegocios(slug) {
-    // BACKEND: return requisicao('GET', `/negocios?secao=${slug}`);
-    void slug;
-    return [];
+    const ehCategoria = CATEGORIAS.some((c) => c.slug === slug);
+    if (ehCategoria) {
+        const lista = await requisicao('GET', `/negocios?categoria=${encodeURIComponent(slug)}`);
+        return lista.map(paraNegocioDoFront);
+    }
+    const lista = (await requisicao('GET', '/negocios')).map(paraNegocioDoFront);
+    const categorias = CATEGORIAS_DA_SECAO[slug];
+    if (categorias) return lista.filter((n) => categorias.includes(n.categoriaSlug));
+    if (SECOES_INICIO.some((s) => s.slug === slug)) return lista;
+    return lista;
 }
 
 /**
- * Busca por serviço, produto ou provedor (campo de busca do cabeçalho).
- * BACKEND: GET /negocios/busca?q=:termo     Resposta: Negocio[]
+ * Busca por serviço ou provedor (campo de busca do cabeçalho).
+ * GET /api/negocios/busca?q=:termo  (nome do negócio, descrição ou nome do serviço)
  */
 export async function buscarNegocios(termo) {
-    // BACKEND: return requisicao('GET', `/negocios/busca?q=${encodeURIComponent(termo)}`);
-    void termo;
-    return [];
+    const lista = await requisicao('GET', `/negocios/busca?q=${encodeURIComponent(termo || '')}`);
+    return lista.map(paraNegocioDoFront);
 }
 
-/**
- * Detalhe do negócio (cabeçalho da página do estabelecimento).
- * BACKEND: GET /negocios/:id
- * Resposta: {
- *   id, nome, nota, totalAvaliacoes, aberto, horarioFechamento,
- *   endereco, distanciaKm, aceitaPagamentoStizy: boolean,
- *   tempoEntregaMin?, retiradaNaLoja?, tipo
- * }
- * Retornar null enquanto não houver backend deixa o cabeçalho vazio.
- */
+/** Detalhe do negócio (cabeçalho da página do estabelecimento). GET /api/negocios/:id */
 export async function obterNegocio(id) {
-    // BACKEND: return requisicao('GET', `/negocios/${id}`);
-    void id;
-    return null;
+    return paraNegocioDoFront(await requisicao('GET', `/negocios/${encodeURIComponent(id)}`));
 }
 
 /**
- * Serviços do negócio (RF03).
- * BACKEND: GET /negocios/:id/servicos
- * Resposta: { id, nome, duracaoMin | null, preco | null, aCombinar: boolean }[]
+ * Serviços ativos do negócio (RF03). GET /api/negocios/:id/servicos
+ * API: { id, nome, duracaoMinutos, preco, ativo }  ->  front: { id, nome, duracaoMin, preco, aCombinar }
  */
 export async function listarServicos(id) {
-    // BACKEND: return requisicao('GET', `/negocios/${id}/servicos`);
-    void id;
-    return [];
+    const lista = await requisicao('GET', `/negocios/${encodeURIComponent(id)}/servicos`);
+    return lista.map((s) => ({
+        id: s.id,
+        nome: s.nome,
+        duracaoMin: s.duracaoMinutos,
+        preco: s.preco != null ? Number(s.preco) : null,
+        aCombinar: false,
+    }));
 }
 
 /**
  * Produtos do negócio com estoque (RF19).
- * BACKEND: GET /negocios/:id/produtos
- * Resposta: { id, nome, descricao, preco, estoque: number, feitoNaHora: boolean }[]
- * O front bloqueia a compra quando estoque === 0 e abre o modal "Produto esgotado".
+ * O back-end ainda não tem produtos (o MVP é de agendamento): a lista fica vazia.
  */
 export async function listarProdutos(id) {
-    // BACKEND: return requisicao('GET', `/negocios/${id}/produtos`);
     void id;
     return [];
 }
 
 /**
  * Avaliações do negócio (aba "Avaliações").
- * BACKEND: GET /negocios/:id/avaliacoes
- * Resposta: { id, autor, nota, texto, criadoEm (UTC) }[]
+ * O back-end ainda não tem avaliações: a lista fica vazia.
  */
 export async function listarAvaliacoes(id) {
-    // BACKEND: return requisicao('GET', `/negocios/${id}/avaliacoes`);
     void id;
     return [];
 }
 
 /**
- * Horários livres de um dia, respeitando a duração do serviço (RF05, RNF02).
- * BACKEND: GET /negocios/:id/horarios?data=AAAA-MM-DD&servicoId=:servicoId
- * Resposta: { hora: 'HH:mm' (já no fuso do usuário), livre: boolean }[]
- *   - livre=false aparece riscado (ocupado/bloqueado - RF07, RF14, RF17)
+ * Horários de um dia, respeitando a duração do serviço (RF05, RNF02).
+ * GET /api/negocios/:id/horarios?data=AAAA-MM-DD&servicoId=:servicoId
+ * Resposta: { hora: 'HH:mm' (hora local do negócio), inicioUtc, fimUtc, livre, situacao }[]
+ *   - livre=false aparece riscado (ocupado/bloqueado/passado - RF07, RF14, RF17)
+ *   - inicioUtc é o que vai no POST /api/agendamentos
  */
 export async function listarHorarios(id, data, servicoId) {
-    // BACKEND: return requisicao('GET', `/negocios/${id}/horarios?data=${data}&servicoId=${servicoId}`);
-    void id; void data; void servicoId;
-    return [];
+    if (!servicoId) return [];
+    return requisicao(
+        'GET',
+        `/negocios/${encodeURIComponent(id)}/horarios?data=${data}&servicoId=${encodeURIComponent(servicoId)}`,
+    );
 }
 
 /**
- * Buscas recentes do usuário.
- * BACKEND (opcional): GET /usuarios/me/buscas-recentes -> string[]
- * Hoje fica no localStorage (ver STORAGE_KEYS.BUSCAS_RECENTES).
+ * Buscas recentes do usuário: ficam no localStorage (ver STORAGE_KEYS.BUSCAS_RECENTES).
  */

@@ -28,8 +28,8 @@ const QUANTIDADE_VAZIOS = { horario: 3, combinar: 4, produtos: 6 };
  *  - combinar : serviços "a combinar"        -> escolhe N -> "Solicitar pelo WhatsApp" (RF16)
  *  - produtos : loja com estoque             -> adiciona   -> "Comprar" (RF19)
  *
- * BACKEND: o tipo deve vir de obterNegocio(id).tipo. O "?tipo=" na URL existe só
- * para navegar entre os modelos enquanto não há dados reais.
+ * O tipo vem de obterNegocio(id).tipo (hoje o back-end só tem "horario"). O "?tipo=" na URL
+ * é usado enquanto o negócio carrega.
  */
 function Estabelecimento() {
     const { id } = useParams();
@@ -37,10 +37,11 @@ function Estabelecimento() {
     const navigate = useNavigate();
     const { atualizarPedido } = usePedido();
 
-    const tipo = TIPOS.includes(params.get('tipo')) ? params.get('tipo') : 'horario';
-    const ehProdutos = tipo === 'produtos';
-
     const negocio = useDados(() => obterNegocio(id), [id], null);
+
+    const tipoUrl = TIPOS.includes(params.get('tipo')) ? params.get('tipo') : 'horario';
+    const tipo = TIPOS.includes(negocio.dados?.tipo) ? negocio.dados.tipo : tipoUrl;
+    const ehProdutos = tipo === 'produtos';
     const itens = useDados(() => (ehProdutos ? listarProdutos(id) : listarServicos(id)), [id, ehProdutos], []);
 
     const [aba, setAba] = useState('itens');
@@ -53,6 +54,7 @@ function Estabelecimento() {
 
     // ----- Lista exibida: dados reais ou placeholders vazios -----
     const reais = itens.dados || [];
+    const semItens = !itens.carregando && !itens.erro && reais.length === 0;
     const lista = reais.length > 0
         ? reais
         : Array.from({ length: QUANTIDADE_VAZIOS[tipo] }, (_, i) => ({ id: `vazio-${i}`, vazio: true }));
@@ -73,7 +75,7 @@ function Estabelecimento() {
 
     // ----- Ações principais -----
     const escolherHorario = () => {
-        atualizarPedido({ tipo: 'agendamento', negocioId: id, negocio: negocio.dados, itens: itensSelecionados, total, horario: null, dia: null });
+        atualizarPedido({ tipo: 'agendamento', remarcarId: null, remarcado: false, negocioId: id, negocio: negocio.dados, itens: itensSelecionados, total, horario: null, dia: null, inicioUtc: null });
         navigate(ROTAS.AGENDAR(id));
     };
 
@@ -88,8 +90,8 @@ function Estabelecimento() {
         try {
             await solicitarServico({ negocioId: id, servicosIds: selecionados.filter((k) => !String(k).startsWith('vazio')) });
             setModal('solicitacao');
-        } catch {
-            setErro('Não foi possível enviar a solicitação. Tente novamente.');
+        } catch (e) {
+            setErro(e.status === 501 ? e.message : 'Não foi possível enviar a solicitação. Tente novamente.');
         } finally {
             setEnviando(false);
         }
@@ -117,7 +119,7 @@ function Estabelecimento() {
                 titulo="Seu pedido"
                 total={formatarMoeda(total)}
                 legendaMobile={rotuloItens}
-                botao={<button type="button" className="btn btn-primario" disabled={!servico} onClick={escolherHorario}><Calendar size={18} /> Escolher horário</button>}
+                botao={<button type="button" className="btn btn-primario" disabled={!servico || servico.vazio} onClick={escolherHorario}><Calendar size={18} /> Escolher horário</button>}
             >
                 {servico && (
                     <>
@@ -188,6 +190,21 @@ function Estabelecimento() {
                                     <ListaServicos itens={lista} modo={tipo} selecionados={selecionados} onAlternar={alternar} />
                                 )}
                             </div>
+
+                            {semItens && (
+                                <p className="aviso-erro" role="status">
+                                    {ehProdutos ? 'Este negócio ainda não cadastrou produtos.' : 'Este negócio ainda não cadastrou serviços.'}
+                                </p>
+                            )}
+
+                            {negocio.erro && (
+                                <div className="aviso-erro" role="alert">
+                                    {negocio.erro.status === 404 || negocio.erro.status === 400
+                                        ? 'Negócio não encontrado.'
+                                        : 'Não foi possível carregar o negócio.'}{' '}
+                                    <button type="button" className="link-roxo" onClick={negocio.recarregar}>Tentar novamente</button>
+                                </div>
+                            )}
 
                             {itens.erro && (
                                 <div className="aviso-erro" role="alert">

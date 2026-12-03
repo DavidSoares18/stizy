@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { usePedido } from '../../context/PedidoContext';
 import TopoMobile from '../../components/layout/TopoMobile';
 import Modal from '../../components/ui/Modal';
 import useDados from '../../hooks/useDados';
@@ -54,6 +55,7 @@ function LinhaVazia() {
  */
 function Agenda() {
     const navigate = useNavigate();
+    const { atualizarPedido, limparPedido } = usePedido();
     const { dados, carregando, erro, recarregar } = useDados(listarAgendamentos, [], { proximos: [], anteriores: [] });
     const [cancelando, setCancelando] = useState(null);
     const [erroCancelar, setErroCancelar] = useState('');
@@ -62,15 +64,30 @@ function Agenda() {
     const anteriores = dados?.anteriores || [];
     const destaque = proximos[0];
 
-    const remarcar = (ag) => navigate(ROTAS.AGENDAR(ag.negocioId));
+    // Remarcar (RF08): abre a escolha de horário com o mesmo serviço; a tela chama PUT /remarcar
+    const remarcar = (ag) => {
+        limparPedido();
+        const duracaoMin = Math.round((new Date(ag.fimUtc) - new Date(ag.inicioUtc)) / 60000);
+        atualizarPedido({
+            tipo: 'agendamento',
+            remarcarId: ag.id,
+            negocioId: ag.negocioId,
+            negocio: { id: ag.negocioId, nome: ag.negocioNome },
+            itens: [{ id: ag.servicoId, nome: ag.titulo, preco: Number(ag.valor), duracaoMin }],
+            total: Number(ag.valor),
+        });
+        navigate(ROTAS.AGENDAR(ag.negocioId));
+    };
 
     const confirmarCancelamento = async () => {
         try {
             await cancelarAgendamento(cancelando.id);
             setCancelando(null);
             recarregar();
-        } catch {
-            setErroCancelar('Não foi possível cancelar agora. Tente novamente.');
+        } catch (e) {
+            setErroCancelar(e.status >= 400 && e.status < 500 && e.message !== 'Falha na requisição'
+                ? e.message
+                : 'Não foi possível cancelar agora. Tente novamente.');
         }
     };
 

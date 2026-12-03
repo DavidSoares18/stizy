@@ -36,7 +36,8 @@ export const proximosSeteDias = () => {
     return Array.from({ length: 7 }, (_, i) => {
         const data = new Date(hoje.getFullYear(), hoje.getMonth(), hoje.getDate() + i);
         return {
-            iso: data.toISOString().slice(0, 10),
+            // AAAA-MM-DD no fuso local (toISOString() converteria para UTC e poderia trocar o dia)
+            iso: `${data.getFullYear()}-${String(data.getMonth() + 1).padStart(2, '0')}-${String(data.getDate()).padStart(2, '0')}`,
             diaSemana: nomes[data.getDay()],
             dia: data.getDate(),
             data,
