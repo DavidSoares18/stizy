@@ -1,4 +1,4 @@
-import { Home, Calendar, MessageSquare, User, Package, Receipt } from 'lucide-react';
+import { Home, Calendar, MessageSquare, User, Receipt, Store } from 'lucide-react';
 import { ROTAS } from '../../constants/rotas';
 
 /**
@@ -19,7 +19,8 @@ export function linksDesktop(menuProvedor) {
     return menuProvedor
         ? [
             { rotulo: 'Agenda', para: ROTAS.PROVEDOR_AGENDA },
-            { rotulo: 'Produtos e estoque', para: ROTAS.PROVEDOR_PRODUTOS },
+            { rotulo: 'Meu negócio', para: ROTAS.PROVEDOR_NEGOCIO },
+            { rotulo: 'Clientes', para: ROTAS.PROVEDOR_CLIENTES },
             { rotulo: 'Folha de pagamento', para: ROTAS.PROVEDOR_FOLHA },
         ]
         : [
@@ -34,7 +35,7 @@ export function itensMobile(menuProvedor, usuario) {
     return menuProvedor
         ? [
             { rotulo: 'Agenda', para: ROTAS.PROVEDOR_AGENDA, icone: Calendar },
-            { rotulo: 'Produtos', para: ROTAS.PROVEDOR_PRODUTOS, icone: Package },
+            { rotulo: 'Negócio', para: ROTAS.PROVEDOR_NEGOCIO, icone: Store },
             { rotulo: 'Folha', para: ROTAS.PROVEDOR_FOLHA, icone: Receipt },
             { rotulo: 'Perfil', para: rotaPerfil(usuario), icone: User },
         ]

@@ -51,6 +51,7 @@ export function AuthProvider({ children }) {
             localStorage.removeItem(STORAGE_KEYS.TOKEN);
             localStorage.removeItem(STORAGE_KEYS.USUARIO);
             localStorage.removeItem(STORAGE_KEYS.MODO);
+            sessionStorage.removeItem(STORAGE_KEYS.PEDIDO);
         } catch { /* ignora */ }
     };
 

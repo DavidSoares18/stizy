@@ -11,6 +11,7 @@ import GradeProdutos from './GradeProdutos';
 import Avaliacoes from './Avaliacoes';
 import useDados from '../../hooks/useDados';
 import { usePedido } from '../../context/PedidoContext';
+import { useAuth } from '../../context/AuthContext';
 import { listarProdutos, listarServicos, obterNegocio } from '../../services/negociosService';
 import { solicitarServico } from '../../services/agendamentosService';
 import { formatarMoeda } from '../../utils/formatters';
@@ -36,6 +37,7 @@ function Estabelecimento() {
     const [params] = useSearchParams();
     const navigate = useNavigate();
     const { atualizarPedido } = usePedido();
+    const { usuario } = useAuth();
 
     const negocio = useDados(() => obterNegocio(id), [id], null);
 
@@ -76,6 +78,11 @@ function Estabelecimento() {
     // ----- Ações principais -----
     const escolherHorario = () => {
         atualizarPedido({ tipo: 'agendamento', remarcarId: null, remarcado: false, negocioId: id, negocio: negocio.dados, itens: itensSelecionados, total, horario: null, dia: null, inicioUtc: null });
+        // Link público (EXTRA-02): sem login, entra primeiro e volta para a escolha de horário
+        if (!usuario) {
+            navigate(ROTAS.LOGIN, { state: { voltarPara: ROTAS.AGENDAR(id) } });
+            return;
+        }
         navigate(ROTAS.AGENDAR(id));
     };
 

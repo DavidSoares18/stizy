@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Navigate, useNavigate } from 'react-router-dom';
+import { Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { CalendarDays, CreditCard, Lock, Mail, ShoppingBag, User } from 'lucide-react';
 import logo from '../../assets/logo-branca.png';
 import Modal from '../../components/ui/Modal';
@@ -20,7 +20,10 @@ const BENEFICIOS = [
  */
 function Login() {
     const navigate = useNavigate();
+    const location = useLocation();
     const { usuario, login } = useAuth();
+    // Veio do link público de um negócio: depois de entrar, volta para o agendamento
+    const voltarPara = location.state?.voltarPara;
 
     const [email, setEmail] = useState('');
     const [senha, setSenha] = useState('');
@@ -30,7 +33,7 @@ function Login() {
 
     // Já logado: vai direto para a tela inicial do perfil
     if (usuario) {
-        return <Navigate to={usuario.perfil === 'provedor' ? ROTAS.PROVEDOR_AGENDA : ROTAS.INICIO} replace />;
+        return <Navigate to={voltarPara || (usuario.perfil === 'provedor' ? ROTAS.PROVEDOR_AGENDA : ROTAS.INICIO)} replace />;
     }
 
     const enviar = async (e) => {
@@ -50,7 +53,11 @@ function Login() {
         try {
             const resposta = await entrar(email.trim(), senha);
             login(resposta);
-            navigate(resposta.usuario.perfil === 'provedor' ? ROTAS.PROVEDOR_AGENDA : ROTAS.INICIO);
+            if (voltarPara) {
+                navigate(voltarPara, { replace: true });
+            } else {
+                navigate(resposta.usuario.perfil === 'provedor' ? ROTAS.PROVEDOR_AGENDA : ROTAS.INICIO);
+            }
         } catch (e2) {
             setErro(e2.status === 401
                 ? 'E-mail ou senha incorretos.'

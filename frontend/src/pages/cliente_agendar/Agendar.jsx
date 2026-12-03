@@ -141,7 +141,7 @@ function Agendar() {
                         </div>
                     )}
 
-                    <div className={`horarios ${carregando ? 'carregando' : ''}`} role="radiogroup" aria-label="Horários livres">
+                    {servico && <div className={`horarios ${carregando ? 'carregando' : ''}`} role="radiogroup" aria-label="Horários livres">
                         {horarios.map((h) => {
                             const ativo = horaEscolhida === h.hora;
                             return (
@@ -152,7 +152,7 @@ function Agendar() {
                                 </button>
                             );
                         })}
-                    </div>
+                    </div>}
 
                     {!carregando && !erro && servico && reais.length === 0 && (
                         <p className="aviso-erro" role="status">Sem atendimento neste dia. Escolha outro dia.</p>

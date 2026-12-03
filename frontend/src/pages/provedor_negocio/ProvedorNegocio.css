@@ -1,0 +1,58 @@
+/* Meu negócio (provedor): serviços, horários e dados */
+.negocio-gestao { display: flex; flex-direction: column; gap: 20px; max-width: 980px; }
+.negocio-gestao-topo { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+.negocio-gestao section, .negocio-dados { display: flex; flex-direction: column; gap: 16px; }
+.negocio-gestao-acoes { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.negocio-gestao-acoes .btn { display: inline-flex; align-items: center; gap: 6px; }
+.negocio-gestao-rodape { display: flex; justify-content: flex-end; gap: 12px; flex-wrap: wrap; }
+.negocio-celula-acoes { display: flex; align-items: center; gap: 12px; }
+.tabela-linha.inativo { opacity: .65; }
+.modal-form .linha, .negocio-dados .linha { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+.aviso-ok { display: flex; align-items: center; gap: 6px; padding: 10px 14px; border-radius: 12px; background: #e9f7ee; color: #1d6b3a; font-size: 14px; font-weight: 600; }
+
+/* Grade semanal */
+.grade-dias { list-style: none; display: flex; flex-direction: column; gap: 10px; padding: 0; margin: 0; }
+.grade-dia {
+  display: grid; grid-template-columns: 150px 1fr; gap: 12px; align-items: start;
+  padding: 14px 16px; border: 1px solid var(--divisor); border-radius: var(--raio-card); background: var(--branco);
+}
+.grade-dia.fechado { background: var(--cinza); }
+.grade-dia-nome { display: flex; align-items: center; gap: 10px; min-height: 40px; cursor: pointer; }
+.grade-dia-nome input { width: 18px; height: 18px; accent-color: var(--roxo); }
+.grade-faixas { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; min-height: 40px; }
+.grade-faixa { display: flex; align-items: center; gap: 6px; font-size: 14px; color: var(--texto2); }
+.grade-faixa input {
+  height: 40px; padding: 0 10px; border: 1px solid var(--borda-campo); border-radius: 10px;
+  font: inherit; color: var(--tinta); background: var(--branco);
+}
+.grade-remover { display: flex; padding: 8px; border: 0; border-radius: 8px; background: transparent; color: var(--texto2); cursor: pointer; }
+.grade-remover:hover { background: var(--roxo-claro); color: var(--roxo); }
+.grade-adicionar { display: inline-flex; align-items: center; gap: 4px; }
+
+/* Link público (EXTRA-02) */
+.link-publico {
+  display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 12px;
+  padding: 14px 16px; border-radius: var(--raio-card); background: var(--roxo-claro);
+}
+.link-publico-icone { display: flex; padding: 8px; border-radius: 10px; background: var(--branco); color: var(--roxo); }
+.link-publico div { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.link-publico a { font-size: 13px; color: var(--roxo); overflow-wrap: anywhere; }
+.link-publico .btn { display: inline-flex; align-items: center; gap: 6px; }
+
+@media (max-width: 900px) {
+  .negocio-gestao { gap: 16px; }
+  .grade-dia { grid-template-columns: 1fr; gap: 8px; }
+  .modal-form .linha, .negocio-dados .linha { grid-template-columns: 1fr; gap: 14px; }
+  .link-publico { grid-template-columns: auto 1fr; }
+  .link-publico .btn { grid-column: 1 / -1; justify-content: center; }
+  .negocio-gestao-rodape .btn { flex: 1; }
+}
+
+/* Tabela de serviços: coluna de ações mais larga e sem o limite de 5 linhas do mobile */
+.negocio-gestao .tabela-cabecalho, .negocio-gestao .tabela-linha {
+  grid-template-columns: minmax(0, 2.3fr) 1fr 0.9fr 1fr 170px;
+}
+@media (max-width: 900px) {
+  .negocio-gestao .tabela-produtos > .tabela-linha:nth-child(n+6) { display: grid; }
+  .negocio-gestao .tabela-linha { grid-template-columns: 1fr auto; }
+}
