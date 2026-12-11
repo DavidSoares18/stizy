@@ -8,12 +8,20 @@
 
 @media (max-width: 900px) {
   .secao-negocios-topo h2 { font-size: 16px; }
-  .secao-negocios-topo { margin-bottom: 8px; }
-  /* Carrossel horizontal no mobile */
+  /* position + z-index: o topo fica acima da folga da fila (abaixo), senão ela cobriria o "Ver todos" */
+  .secao-negocios-topo { margin-bottom: 8px; position: relative; z-index: 1; }
+  /* Carrossel horizontal no mobile.
+     overflow-x: auto também recorta na vertical, então a borda e a sombra do card no hover
+     (translateY(-1px) + --sombra-card, que passa 21px acima e 35px abaixo) precisam de padding:
+     24px em cima e 36px embaixo. As margens negativas devolvem exatamente essa folga
+     (-24px; e -32px = 4px originais - 36px), sem mudar o espaçamento entre as seções. */
   .secao-negocios-fila {
     display: flex; gap: 12px; overflow-x: auto; scroll-snap-type: x proximity;
-    margin: 0 -16px; padding: 0 16px 4px; scrollbar-width: none;
+    margin: -24px -16px -32px; padding: 24px 16px 36px; scrollbar-width: none;
   }
+  /* Na última seção a folga de baixo não pode passar dos 16px de padding da página, senão a rolagem
+     ganha 16px em branco no fim. 20px = 4px + 16px; só se perde a ponta quase invisível da sombra. */
+  .secao-negocios:last-child .secao-negocios-fila { margin-bottom: -16px; padding-bottom: 20px; }
   .secao-negocios-fila::-webkit-scrollbar { display: none; }
   .secao-negocios-fila > .card-negocio { flex: 0 0 min(290px, 82%); scroll-snap-align: start; }
 }
