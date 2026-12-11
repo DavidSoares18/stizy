@@ -201,7 +201,9 @@ function ProvedorAgenda() {
                     <div><dt>Valor</dt><dd>{atendimento?.valor != null ? formatarMoeda(atendimento.valor) : '—'}</dd></div>
                 </dl>
                 {erroAcao && <p className="campo-erro" role="alert">{erroAcao}</p>}
-                <div className="modal-acoes">
+                {/* "empilhar-mobile" (Modal.css): até 900px os botões ficam em coluna. Os três lado a lado
+                    não cabem no cartão estreito, o que gerava rolagem horizontal e cortava "Concluir atendimento". */}
+                <div className="modal-acoes empilhar-mobile">
                     <button type="button" className="btn btn-contorno" onClick={() => { setAtendimento(null); setErroAcao(''); }}>Fechar</button>
                     <button type="button" className="btn btn-contorno forte" onClick={registrarFalta}>Cliente faltou</button>
                     <button type="button" className="btn btn-primario" onClick={concluir}>Concluir atendimento</button>
